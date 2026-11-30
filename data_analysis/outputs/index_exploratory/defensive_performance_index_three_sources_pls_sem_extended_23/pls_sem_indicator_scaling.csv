@@ -1,0 +1,15 @@
+"latent_component","pca_component","indicator_order","sem_indicator","compact_name","original_variable","label","pca_loading","abs_loading","mean","sd"
+"LatentComponent1","dpi_component_1",1,"C1_1","C1_1","pressing_direction_inside","Pressing direction: inside (count per 90 match-min)",-0.866409888247797,0.866409888247797,37.3405330882353,14.248240909575
+"LatentComponent1","dpi_component_1",2,"C1_2","C1_2","pressing_direction_outside","Pressing direction: outside (count per 90 match-min)",-0.881947621750081,0.881947621750081,138.670496323529,49.580422432049
+"LatentComponent1","dpi_component_1",3,"C1_3","C1_3","team_pushing_on","Team pushing on (count per 90 match-min)",-0.911096436420566,0.911096436420566,217.507352941176,109.908002518586
+"LatentComponent2","dpi_component_2",1,"C2_1","C2_1","total_distance_m","Total distance (m per 90 player-min)",-0.915016218417524,0.915016218417524,10286.9850171375,606.449633482625
+"LatentComponent2","dpi_component_2",2,"C2_2","C2_2","zone_2_7_15_kmh_m","Zone 2 distance (m per 90 player-min)",-0.890580070327069,0.890580070327069,4394.88672790984,420.791939261247
+"LatentComponent2","dpi_component_2",3,"C2_3","C2_3","zone_3_15_20_kmh_m","Zone 3 distance (m per 90 player-min)",-0.881132402036531,0.881132402036531,1328.7181933501,183.413056750443
+"LatentComponent3","dpi_component_3",1,"C3_1","C3_1","defensive_high_area","Rectangular block area: high (m2)",0.753337263130483,0.753337263130483,1459.43198529412,121.850087826852
+"LatentComponent3","dpi_component_3",2,"C3_2","C3_2","defensive_mid_area","Rectangular block area: mid (m2)",0.90435058704767,0.90435058704767,1067.51102941176,130.045494965051
+"LatentComponent3","dpi_component_3",3,"C3_3","C3_3","defensive_low_area","Rectangular block area: low (m2)",0.723737548166902,0.723737548166902,871.867647058824,155.402752777852
+"LatentComponent4","dpi_component_4",1,"C4_1","C4_1","zone_5_25_plus_kmh_m","Zone 5 distance (m per 90 player-min)",0.897447075324446,0.897447075324446,178.628341125576,52.097633807127
+"LatentComponent4","dpi_component_4",2,"C4_2","C4_2","top_speed_kmh","Top speed (km/h)",0.833710676066017,0.833710676066017,31.2042912581699,0.979670725193426
+"LatentComponent5","dpi_component_5",1,"C5_1","C5_1","blocks","Blocks (count per 90 player-min)",-0.733393939896596,0.733393939896596,2.38354835376929,0.842931527927128
+"LatentComponent5","dpi_component_5",2,"C5_2","C5_2","clearances","Clearances (count per 90 player-min)",-0.709667221439845,0.709667221439845,3.8268399964593,1.55535909556273
+"LatentComponent6","dpi_component_6",1,"C6_1","C6_1","avg_pressure_duration","Average pressure duration (s)",0.717327689109665,0.717327689109665,1.56584558823529,0.153599047306543

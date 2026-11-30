@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Please cite this software when using the data-processing or analysis workflow."
+title: "Defensive Performance Index in Elite Football"
+type: software
+authors:
+  - family-names: Arruda
+    given-names: Danilo
+version: 1.0.0
+date-released: 2026-11-30
+repository-code: "https://github.com/daniloarruda13/defensive-performance-index"
+license: MIT
+keywords:
+  - football
+  - defensive performance
+  - principal component analysis
+  - PLS-SEM
+  - mixed-effects models

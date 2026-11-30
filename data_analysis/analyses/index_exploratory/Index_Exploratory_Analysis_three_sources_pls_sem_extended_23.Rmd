@@ -1,0 +1,4543 @@
+---
+title: "Defensive Performance Index: Targeted 23-Candidate PLS-SEM Analysis"
+author: "Danilo Arruda"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float:
+      collapsed: false
+      smooth_scroll: true
+    toc_depth: 3
+    number_sections: true
+    self_contained: true
+    code_folding: hide
+    fig_caption: true
+    theme: flatly
+    highlight: tango
+---
+
+```{r setup, include=FALSE}
+options(width = 150)
+knitr::opts_chunk$set(fig.width = 12, fig.height = 10)
+set.seed(20260718)
+```
+
+# Study Overview and Research Questions
+
+The primary analysis evaluates 23 candidate variables describing physical
+activity, pressure behavior, defensive actions, and defensive spatial organization.
+The candidate definitions, screening decisions, and final indicator assignments
+are exported with the results.
+
+Aerial and physical duels, possession contests, and loose-ball receptions are
+outside this candidate set because they are not exclusively defensive actions.
+Possession regains are excluded because of their potential conceptual overlap
+with forced turnovers, an external validation outcome. Defensive-block width
+and length are represented by rectangular area proxies. Physical metrics cover
+the whole match rather than only out-of-possession periods. Candidate selection
+is exploratory and was not prospectively preregistered.
+
+This report develops and evaluates a Defensive Performance Index (DPI) from
+FIFA post-match data. The central aim is to reduce multiple physical,
+pressing, defensive-action, and spatial-organization indicators into an
+auditable higher-order composite. The report addresses four questions:
+
+1. Which observed variables provide non-redundant information about defensive
+   behavior?
+2. What lower-order dimensions are identified by PCA, and how should those
+   dimensions contribute to a PLS-SEM DPI?
+3. Does DPI differ among U17, FIFA World Cup 2022, and FIFA World Cup 2026?
+4. Is DPI associated with the two prespecified external defensive criteria:
+   forced turnovers and ball-recovery time?
+
+The unit of analysis is the team-match across all available group and knockout
+matches from three tournaments:
+
+- FIFA U17 World Cup 2025
+- FIFA World Cup Qatar 2022
+- FIFA World Cup 2026
+
+The workflow follows the same broad composite-index logic used by
+Oliva-Lozano et al. (2024):
+
+1. Define candidate indicators.
+2. Screen high collinearity.
+3. Use PCA/varimax to identify first-order dimensions.
+4. Estimate a higher-order composite index with PLS-SEM.
+5. Export the PLS-derived DPI score.
+6. Validate the score with mixed-effects models that account for team and
+   match dependence.
+
+This file uses `plspm` for the explicit Mixed Two-Step PLS path model. SmartPLS
+is not required. Code is shown or available through folded chunks so that every
+data-processing and statistical decision can be audited.
+
+
+```{r package-check}
+local_lib_search <- function() {
+  here <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+  for (i in 1:8) {
+    if (dir.exists(file.path(here, "data_analysis"))) {
+      library_dir <- file.path(here, ".r-library")
+      if (dir.exists(library_dir)) .libPaths(c(library_dir, .libPaths()))
+      return(invisible(NULL))
+    }
+    parent <- dirname(here)
+    if (identical(parent, here)) break
+    here <- parent
+  }
+}
+local_lib_search()
+
+required_packages <- c("plspm", "lme4", "lmerTest")
+missing_packages <- required_packages[
+  !vapply(
+    required_packages,
+    requireNamespace,
+    quietly = TRUE,
+    FUN.VALUE = logical(1)
+  )
+]
+
+if (length(missing_packages) > 0) {
+  stop(
+    paste0(
+      "Missing required R package(s): ",
+      paste(missing_packages, collapse = ", "),
+      ". Install with install.packages(c(",
+      paste(sprintf('\"%s\"', missing_packages), collapse = ", "),
+      ")). SmartPLS is optional; this Rmd uses the R package plspm."
+    )
+  )
+}
+```
+
+# Methods
+
+## Study Design and Data Sources
+
+This observational study included all available group and knockout matches
+from the FIFA U17 World Cup 2025, FIFA World Cup Qatar 2022, and FIFA World Cup
+2026. Post-match summary reports were downloaded from the official FIFA
+Training Centre report hubs:
+
+- [U17 group phase](https://www.fifatrainingcentre.com/en/game/tournaments/fu17wc/2025/match-report-hub.php)
+- [U17 knockout phase](https://www.fifatrainingcentre.com/en/game/tournaments/fu17wc/2025/match-report-hub-part2.php)
+- [FIFA World Cup 2022](https://www.fifatrainingcentre.com/en/fwc2022/post-match-summaries/post-match-summary-reports.php)
+- [FIFA World Cup 2026 group phase](https://www.fifatrainingcentre.com/en/fifa-world-cup-2026/match-report-hub.php)
+- [FIFA World Cup 2026 knockout phase](https://www.fifatrainingcentre.com/en/fifa-world-cup-2026/match-report-hub-knockout-stage.php)
+
+The extraction workflow used FIFA's public API as the authoritative source for
+match identity, tournament stage, teams, scores, formations, player rosters,
+starter status, positions, substitution events, and minutes played. PDF pages
+1-2 were therefore not parsed for duplicate roster or substitution data.
+PyMuPDF and `pdfplumber` were applied from page 3 onward to extract report-only
+physical, in-possession, reception, out-of-possession, pressure, and spatial
+variables. API and PDF records were joined by tournament, match number,
+normalized team, and shirt number; tournament-prefixed match identifiers
+prevented match numbers from different competitions from being conflated.
+
+## Participants, Eligibility, and Unit of Analysis
+
+Player-level processing retained starting outfield players who accumulated at
+least 90 minutes. Goalkeepers and starters playing fewer than 90 minutes were
+excluded. FIFA API substitution intervals were the sole source of player
+exposure. A starter without an off event was assigned the official nominal
+match endpoint; an unused substitute was assigned zero minutes. Adult matches
+classified as requiring extra time used a 120-minute endpoint, whereas
+normal-time matches used 90 minutes.
+
+Player cumulative physical and defensive-action variables were converted to
+per-90 values using each player's API-derived exposure. Team events repeated
+across player rows were converted to per-90 values using nominal match
+duration. Player-derived indicators were averaged across eligible players,
+including interceptions, blocks and clearances after per-90 conversion.
+Maximum speed and tackle-success proportions were averaged without time
+normalization. Team report measures retained their team-level values.
+The three incompletely extracted phase shares are excluded. Missing player
+values were excluded from each mean; entirely missing measures remained missing.
+Rectangular area was width times longitudinal block dimension for each block.
+Eligible observations were aggregated to one observation per team per match. Thus, the PLS-SEM and validation analyses used the
+team-match as the unit of analysis while preserving the repeated-team and
+paired-opponent structure.
+
+## DPI Construction
+
+The candidate pool comprises physical output, player/team pressure,
+defensive actions, spatial dimensions.
+This is an exploratory analysis. Criterion outcomes
+were explicitly excluded from DPI construction. Candidate indicators were
+screened for pairwise multicollinearity at $|r| > .90$; within a correlated
+pair, the variable with greater average absolute correlation with the remaining
+pool was removed. PCA was then applied to standardized retained variables.
+Components with eigenvalues greater than 1 were retained and rotated using
+varimax rotation. Variables with an absolute rotated loading of at least .65
+were assigned to the component on which they loaded most strongly.
+
+Following the composite-index logic described by
+[Oliva-Lozano et al. (2024)](https://doi.org/10.1038/s41598-024-65581-5), the
+selected indicators entered a Mode-B formative PLS path model. A Mixed Two-Step
+procedure was used: Stage 1 estimated the lower-order PCA-informed composites;
+Stage 2 used their scores as indicators of the higher-order DPI. Centroid inner
+weighting was prespecified. Construct direction was fixed by a positive net
+total-distance coefficient, without using tournament membership or any
+criterion outcome. DPI was reported on a 0-10 scale and as a standardized score
+with mean 100 and SD 15.
+
+## Statistical Analysis
+
+The full two-stage model was bootstrapped 5,000 times. Match clusters were
+sampled with replacement within tournament so all available observations from
+each sampled match remained together. Missing candidate data may leave only
+one team observation for some matches; the match-cluster audit documents this. PLS sign indeterminacy was resolved by aligning each
+resampled construct with its original-sample counterpart. Bootstrap standard
+errors, percentile 95% confidence intervals, empirical two-sided *p* values,
+and Benjamini-Hochberg false-discovery-rate-adjusted *p* values were reported.
+Non-convergent fits were rejected and audited; inference was stopped when more
+than 5% of attempted fits failed.
+
+Tournament differences in DPI were tested with linear mixed-effects models.
+Tournament was entered as a fixed effect, with random intercepts for the
+tournament-specific team and tournament-specific match. Pairwise tournament
+contrasts included 95% confidence intervals, Cohen's *d*, and
+Benjamini-Hochberg adjustment across the three contrasts. Criterion validity
+was evaluated using Pearson correlations with Fisher 95% confidence intervals
+and mixed-effects models relating standardized DPI to each target while
+adjusting for tournament and retaining the same random-effects structure.
+Standardized regression coefficients were reported as effect sizes, and
+Benjamini-Hochberg adjustment was applied across the two criterion outcomes.
+Additional indicator-to-DPI models were treated as exploratory structural
+diagnostics rather than independent validation tests.
+
+All tests were two-sided with $\alpha = .05$. Analyses were conducted in R;
+The composite model was estimated with plspm. Mixed-effects models used
+lmerTest/lme4 with crossed random intercepts for tournament-specific team and
+match: (1 | team_unit) + (1 | tournament_match_id). Estimation used REML.
+Fixed-effect tests, contrasts and t-based 95% confidence intervals used
+Satterthwaite denominator degrees of freedom. The tournament omnibus test used
+a Type I sequential F test.
+Singular fits and convergence messages are exported with variance components.
+
+## Reproducibility and Analysis Settings
+
+```{r settings}
+# Fixed pool of 23 candidate variables.
+candidate_scope <- "extended_23"
+run_bootstrap <- tolower(Sys.getenv("DPI_EXTENDED23_RUN_BOOTSTRAP", "true")) %in%
+  c("true", "1", "yes")
+n_boot <- as.integer(Sys.getenv("DPI_EXTENDED23_BOOTSTRAP_RESAMPLES", "5000"))
+if (is.na(n_boot) || n_boot < 2) {
+  stop("DPI_EXTENDED23_BOOTSTRAP_RESAMPLES must be an integer of at least 2.")
+}
+bootstrap_cores <- 1
+pls_tolerance <- 1e-06
+pls_max_iterations <- as.integer(Sys.getenv(
+  "DPI_EXTENDED23_PLS_MAX_ITERATIONS",
+  "1000"
+))
+if (is.na(pls_max_iterations) || pls_max_iterations < 100) {
+  stop("DPI_EXTENDED23_PLS_MAX_ITERATIONS must be an integer of at least 100.")
+}
+maximum_bootstrap_failure_rate <- 0.05
+
+alpha <- 0.05
+correlation_cutoff <- 0.90
+loading_cutoff <- 0.65
+# Centroid weighting is used for the formative components. Components
+# may have signed/suppressor contributions; positive defensive quality is not imposed.
+pls_inner_scheme <- "centroid"
+
+find_repo_root <- function() {
+  here <- normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+  for (i in 1:8) {
+    if (dir.exists(file.path(here, "data_analysis"))) {
+      return(here)
+    }
+    parent <- dirname(here)
+    if (identical(parent, here)) {
+      break
+    }
+    here <- parent
+  }
+  stop("Could not find repository root containing data_analysis.")
+}
+
+repo_root <- find_repo_root()
+input_csv <- file.path(
+  repo_root,
+  "data_analysis",
+  "data",
+  "input",
+  "All_player_data_with_TSA_three_sources_reconciled.csv"
+)
+default_output_dir <- file.path(
+  repo_root,
+  "data_analysis",
+  "outputs",
+  "index_exploratory",
+  paste0(
+    "defensive_performance_index_three_sources_pls_sem_",
+    candidate_scope
+  )
+)
+output_dir <- Sys.getenv("DPI_EXTENDED23_OUTPUT_DIR", unset = default_output_dir)
+figure_dir <- file.path(output_dir, "figures")
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
+
+current_rmd <- if (requireNamespace("knitr", quietly = TRUE)) {
+  tryCatch(knitr::current_input(), error = function(e) NULL)
+} else {
+  NULL
+}
+report_dir <- if (!is.null(current_rmd) && nzchar(current_rmd)) {
+  if (!grepl("^([A-Za-z]:|/|\\\\\\\\)", current_rmd)) {
+    current_rmd <- file.path(getwd(), current_rmd)
+  }
+  dirname(normalizePath(current_rmd, winslash = "/", mustWork = FALSE))
+} else {
+  normalizePath(getwd(), winslash = "/", mustWork = TRUE)
+}
+report_figure_dir <- Sys.getenv(
+  "DPI_EXTENDED23_REPORT_FIGURE_DIR",
+  unset = file.path(report_dir, paste0("figures_", candidate_scope))
+)
+dir.create(report_figure_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+**Interpretation.** `n_boot` is set to 5000 to mirror the kind of bootstrap
+resampling reported in PLS-SEM applications such as Oliva-Lozano et al. For a
+quick test render, set `DPI_EXTENDED23_RUN_BOOTSTRAP=false`; a smaller test count can be
+set with `DPI_EXTENDED23_BOOTSTRAP_RESAMPLES`, without editing the manuscript defaults.
+Each PLS fit is allowed up to `r format(pls_max_iterations, big.mark = ",")`
+iterations at tolerance `r format(pls_tolerance, scientific = TRUE)`. Failed
+bootstrap fits are rejected, counted in the convergence audit, and replaced;
+the analysis stops if more than 5% of all attempted fits fail to converge.
+
+Match duration and player exposure are obtained upstream from FIFA's public
+API by `fifa_match_minutes.py`. The API roster status and substitution events
+(`IdPlayerOff`, `IdPlayerOn`, `Minute`, and `Period`) are the sole source used
+to construct each player's entry minute, exit minute, and minutes played. PDF
+substitution annotations are not used. The operational `MatchTime` field is
+retained for audit but is not used as the duration denominator. Nominal
+duration is 90 minutes for normal-time matches and 120 minutes for adult World
+Cup matches decided after extra time.
+
+## Variables and Operational Definitions
+
+```{r variables}
+# Embedded candidate definitions: no dependency on screening output files.
+candidate_manifest <- read.csv(
+  text = '
+"variable","domain","processing","units"
+"total_distance_m","Physical","player_per90","m per 90 player-min"
+"zone_1_0_7_kmh_m","Physical","player_per90","m per 90 player-min"
+"zone_2_7_15_kmh_m","Physical","player_per90","m per 90 player-min"
+"zone_3_15_20_kmh_m","Physical","player_per90","m per 90 player-min"
+"zone_4_20_25_kmh_m","Physical","player_per90","m per 90 player-min"
+"zone_5_25_plus_kmh_m","Physical","player_per90","m per 90 player-min"
+"high_speed_runs","Physical","player_per90","count per 90 player-min"
+"sprints","Physical","player_per90","count per 90 player-min"
+"top_speed_kmh","Physical","player_mean","km/h"
+"total_pressures","Team pressure","team_per90","count per 90 match-min"
+"direct_pressures","Team pressure","team_per90","count per 90 match-min"
+"pressing_direction_inside","Team pressure","team_per90","count per 90 match-min"
+"pressing_direction_outside","Team pressure","team_per90","count per 90 match-min"
+"avg_pressure_duration","Team pressure","team_value","s"
+"tackles_made_won","Defensive action","tackle_proportion","proportion 0-1"
+"defensive_high_area","Defensive spatial","team_value","m2"
+"defensive_mid_area","Defensive spatial","team_value","m2"
+"defensive_low_area","Defensive spatial","team_value","m2"
+"team_pushing_on","Team pressure","team_per90","count per 90 match-min"
+"team_pushing_on_into_pressing","Team pressure","team_per90","count per 90 match-min"
+"interceptions","Defensive action","player_per90","count per 90 player-min"
+"blocks","Defensive action","player_per90","count per 90 player-min"
+"clearances","Defensive action","player_per90","count per 90 player-min"
+',
+  stringsAsFactors = FALSE
+)
+iv_pressure <- candidate_manifest$variable[
+  candidate_manifest$domain %in% c("Team pressure", "Player pressure")
+]
+iv_gps <- candidate_manifest$variable[candidate_manifest$domain == "Physical"]
+iv_tsa <- candidate_manifest$variable[
+  candidate_manifest$domain == "Defensive spatial"
+]
+iv_defensive_actions <- candidate_manifest$variable[
+  candidate_manifest$domain == "Defensive action"
+]
+# Candidate order is fixed for reproducible correlation screening and PCA.
+candidate_order <- c(
+  "total_pressures",
+  "direct_pressures",
+  "avg_pressure_duration",
+  "pressing_direction_inside",
+  "pressing_direction_outside",
+  "tackles_made_won",
+  "defensive_high_area",
+  "defensive_mid_area",
+  "defensive_low_area",
+  "total_distance_m",
+  "zone_1_0_7_kmh_m",
+  "zone_2_7_15_kmh_m",
+  "zone_3_15_20_kmh_m",
+  "zone_4_20_25_kmh_m",
+  "zone_5_25_plus_kmh_m",
+  "high_speed_runs",
+  "sprints",
+  "top_speed_kmh",
+  "team_pushing_on",
+  "team_pushing_on_into_pressing",
+  "interceptions",
+  "blocks",
+  "clearances"
+)
+candidate_manifest <- candidate_manifest[
+  match(candidate_order, candidate_manifest$variable),
+]
+dpi_inputs <- candidate_manifest$variable
+target_vars <- c("forced_turnovers", "ball_recovery_time")
+player_action_counts <- candidate_manifest$variable[
+  candidate_manifest$processing == "player_per90" &
+    candidate_manifest$domain != "Physical"
+]
+stopifnot(
+  !anyDuplicated(dpi_inputs),
+  length(dpi_inputs) == 23L,
+  !any(dpi_inputs %in% target_vars)
+)
+
+
+write.csv(
+  candidate_manifest,
+  file.path(output_dir, "candidate_manifest.csv"),
+  row.names = FALSE
+)
+knitr::kable(
+  candidate_manifest,
+  caption = "Candidate variables and preprocessing"
+)
+
+labels <- c(
+  U_17 = "U17",
+  FWC_2022 = "FWC 2022",
+  FWC_2026 = "FWC 2026",
+  dpi_pls_10 = "PLS-SEM DPI (0-10)",
+  def_success = "Exploratory defensive-success ratio",
+  ball_recovery_time = "Ball-recovery time",
+  forced_turnovers = "Forced turnovers (per 90 min)",
+  goals_suffered = "Goals conceded",
+  interceptions = "Interceptions (player-adjusted per 90 min)",
+  possession_regains = "Possessions regained (player-adjusted per 90 min)",
+  total_pressures = "Total pressures (per 90 min)",
+  direct_pressures = "Direct pressures (per 90 min)",
+  avg_pressure_duration = "Average pressure duration",
+  pressing_direction_inside = "Pressing direction: inside (per 90 min)",
+  pressing_direction_outside = "Pressing direction: outside (per 90 min)",
+  tackles_made_won = "Tackles won proportion",
+  total_distance_m = "Total distance (m per 90 min)",
+  zone_1_0_7_kmh_m = "Zone 1 distance (m per 90 min)",
+  zone_2_7_15_kmh_m = "Zone 2 distance (m per 90 min)",
+  zone_3_15_20_kmh_m = "Zone 3 distance (m per 90 min)",
+  zone_4_20_25_kmh_m = "Zone 4 distance (m per 90 min)",
+  zone_5_25_plus_kmh_m = "Zone 5 distance (m per 90 min)",
+  high_speed_runs = "High-speed runs (per 90 min)",
+  sprints = "Sprints (per 90 min)",
+  top_speed_kmh = "Top speed",
+  defensive_high_area = "TSA: defensive high block",
+  defensive_mid_area = "TSA: defensive mid block",
+  defensive_low_area = "TSA: defensive low block"
+)
+
+for (b in c("high", "mid", "low")) {
+  labels[paste0("defensive_", b, "_area")] <- paste(
+    "Rectangular block area:",
+    b
+  )
+  labels[paste0("defensive_", b, "_width")] <- paste("Block width:", b)
+  labels[paste0("defensive_", b, "_height")] <- paste("Block length:", b)
+  labels[paste0("defensive_", b, "_distance")] <- paste(
+    "Block distance to goal:",
+    b
+  )
+}
+labels["interceptions"] <- "Interceptions (mean per 90 player-min)"
+labels["possession_regains"] <- "Possessions regained (mean per 90 player-min)"
+
+candidate_labels <- c(
+  blocks = "Blocks", interceptions = "Interceptions",
+  duels_won_aerial = "Aerial duels won", duels_won_physical = "Physical duels won",
+  possession_contests_won = "Possession contests won", clearances = "Clearances",
+  loose_ball_receptions = "Loose-ball receptions", possession_regains = "Possessions regained",
+  possession_interrupted = "Possession interruptions",
+  pressing_direct = "Player direct pressing", pressing_indirect = "Player indirect pressing",
+  pushing_on = "Player pushing on", pushing_on_into_pressing = "Player pushing into pressing",
+  team_pushing_on = "Team pushing on", team_pushing_on_into_pressing = "Team pushing into pressing"
+)
+labels[names(candidate_labels)] <- candidate_labels
+labels["dpi_10"] <- "Extended DPI (0-10)"
+labels["dpi_pls_10"] <- "Extended DPI (0-10)"
+labels["ball_recovery_time"] <- "Ball-recovery time (s)"
+labels["forced_turnovers"] <- "Forced turnovers (per 90 match-min)"
+for (v in candidate_manifest$variable) {
+  text <- if (v %in% names(labels)) unname(labels[v]) else tools::toTitleCase(gsub("_", " ", v))
+  # Strip inherited parenthetic units before appending the authoritative manifest units.
+  text <- sub(" \\(.*$", "", text)
+  labels[v] <- paste0(text, " (", candidate_manifest$units[match(v, candidate_manifest$variable)], ")")
+}
+
+label_var <- function(x) {
+  out <- labels[x]
+  missing <- is.na(out)
+  out[missing] <- tools::toTitleCase(gsub("_", " ", x[missing]))
+  unname(out)
+}
+```
+
+## Reproducible Analysis Functions
+
+```{r helpers}
+parse_numeric <- function(x) {
+  if (is.numeric(x)) {
+    return(x)
+  }
+  x <- as.character(x)
+  x <- gsub("%", "", x, fixed = TRUE)
+  x <- gsub(",", "", x, fixed = TRUE)
+  x <- gsub("s$", "", x)
+  suppressWarnings(as.numeric(x))
+}
+
+zscore <- function(x) {
+  x <- parse_numeric(x)
+  s <- sd(x, na.rm = TRUE)
+  if (is.na(s) || s == 0) {
+    return(rep(NA_real_, length(x)))
+  }
+  as.numeric((x - mean(x, na.rm = TRUE)) / s)
+}
+
+is_group_phase_label <- function(x) {
+  grepl("^group", trimws(tolower(as.character(x))))
+}
+
+first_nonblank <- function(x) {
+  x <- as.character(x)
+  x <- x[nchar(trimws(x)) > 0]
+  if (length(x) == 0) "" else x[1]
+}
+
+tackles_made_won_proportion <- function(x) {
+  # Already-converted numeric proportions pass through unchanged. Legacy
+  # extraction values such as "4/2" are interpreted as made/won and converted
+  # to won / made (2 / 4 = 0.50).
+  if (is.numeric(x)) {
+    return(as.numeric(x))
+  }
+  text <- trimws(as.character(x))
+  out <- suppressWarnings(as.numeric(text))
+  ratio_rows <- is.na(out) & grepl("^[0-9.]+\\s*/\\s*[0-9.]+$", text)
+  if (any(ratio_rows)) {
+    parts <- strsplit(text[ratio_rows], "/", fixed = TRUE)
+    made <- vapply(
+      parts,
+      function(value) as.numeric(trimws(value[1])),
+      numeric(1)
+    )
+    won <- vapply(
+      parts,
+      function(value) as.numeric(trimws(value[2])),
+      numeric(1)
+    )
+    out[ratio_rows] <- ifelse(made > 0, won / made, NA_real_)
+  }
+  out
+}
+
+write_csv <- function(x, name) {
+  x <- as.data.frame(x, stringsAsFactors = FALSE)
+  for (col in names(x)) {
+    if (is.list(x[[col]])) {
+      x[[col]] <- vapply(
+        x[[col]],
+        function(value) {
+          paste(as.character(value), collapse = "; ")
+        },
+        character(1)
+      )
+    }
+  }
+  write.csv(x, file.path(output_dir, name), row.names = FALSE, na = "")
+}
+
+fmt <- function(x, digits = 2) {
+  ifelse(is.na(x), "", formatC(x, format = "f", digits = digits))
+}
+
+fmt_p <- function(p) {
+  ifelse(
+    is.na(p),
+    "",
+    ifelse(
+      p < .001,
+      "< .001",
+      paste0("= ", sub("^0", "", formatC(p, format = "f", digits = 3)))
+    )
+  )
+}
+
+ci_text <- function(lo, hi, digits = 2) {
+  paste0("[", fmt(lo, digits), ", ", fmt(hi, digits), "]")
+}
+
+display_table <- function(x, n = Inf) {
+  if (is.infinite(n)) {
+    print(x, row.names = FALSE)
+  } else {
+    print(utils::head(x, n), row.names = FALSE)
+  }
+}
+
+bind_rows_base <- function(items) {
+  items <- Filter(Negate(is.null), items)
+  if (length(items) == 0) {
+    return(data.frame())
+  }
+  all_names <- unique(unlist(lapply(items, names), use.names = FALSE))
+  aligned <- lapply(items, function(x) {
+    missing <- setdiff(all_names, names(x))
+    for (name in missing) {
+      x[[name]] <- NA
+    }
+    x[, all_names, drop = FALSE]
+  })
+  do.call(rbind, aligned)
+}
+
+matrix_to_long <- function(x, value_name = "value") {
+  if (is.null(x) || length(x) == 0) {
+    out <- data.frame(
+      row = character(),
+      column = character(),
+      stringsAsFactors = FALSE
+    )
+    out[[value_name]] <- numeric()
+    return(out)
+  }
+  out <- as.data.frame(as.table(x), stringsAsFactors = FALSE)
+  names(out) <- c("row", "column", value_name)
+  out <- out[is.finite(out[[value_name]]) & out[[value_name]] != 0, ]
+  rownames(out) <- NULL
+  out
+}
+
+remove_high_correlations <- function(df, cutoff = 0.90) {
+  active <- names(df)
+  removed <- character(0)
+  repeat {
+    corr <- abs(cor(df[, active, drop = FALSE], use = "pairwise.complete.obs"))
+    diag(corr) <- 0
+    max_corr <- max(corr, na.rm = TRUE)
+    if (!is.finite(max_corr) || max_corr <= cutoff || length(active) <= 2) {
+      break
+    }
+    pair <- which(corr == max_corr, arr.ind = TRUE)[1, ]
+    a <- rownames(corr)[pair[1]]
+    b <- colnames(corr)[pair[2]]
+    mean_a <- mean(corr[a, ], na.rm = TRUE)
+    mean_b <- mean(corr[b, ], na.rm = TRUE)
+    drop <- if (mean_a >= mean_b) a else b
+    removed <- c(removed, drop)
+    active <- setdiff(active, drop)
+  }
+  list(retained = active, removed = removed)
+}
+
+pca_scores_and_loadings <- function(df) {
+  x <- scale(as.matrix(df))
+  corr <- cor(x)
+  eig <- eigen(corr)
+  n_components <- max(1, sum(eig$values > 1))
+  raw_loadings <- sweep(
+    eig$vectors[, seq_len(n_components), drop = FALSE],
+    2,
+    sqrt(eig$values[seq_len(n_components)]),
+    "*"
+  )
+  if (n_components > 1) {
+    rotated <- unclass(varimax(raw_loadings)$loadings)
+  } else {
+    rotated <- raw_loadings
+  }
+  colnames(rotated) <- paste0("dpi_component_", seq_len(ncol(rotated)))
+  rownames(rotated) <- names(df)
+  scores <- x %*% rotated
+  colnames(scores) <- colnames(rotated)
+  list(
+    scores = as.data.frame(scores),
+    loadings = rotated,
+    eigenvalues = eig$values
+  )
+}
+
+fit_lme_model <- function(fixed, data, method = "REML") {
+  # Separate crossed intercepts, shared by both team rows of each match.
+  if (!method %in% c("REML", "ML")) {
+    stop("method must be REML or ML.")
+  }
+  model_formula <- update(
+    fixed,
+    . ~ . + (1 | team_unit) + (1 | tournament_match_id)
+  )
+  required <- all.vars(model_formula)
+  work <- data[complete.cases(data[, required, drop = FALSE]), , drop = FALSE]
+  work$team_unit <- factor(work$team_unit)
+  work$tournament_match_id <- factor(work$tournament_match_id)
+  if (nlevels(work$tournament_match_id) >= nrow(work)) {
+    stop(
+      "Cannot separate match and residual variance: every match has one observation."
+    )
+  }
+  lmerTest::lmer(
+    formula = model_formula,
+    data = work,
+    REML = identical(method, "REML"),
+    na.action = na.fail,
+    control = lme4::lmerControl(
+      optimizer = "bobyqa",
+      optCtrl = list(maxfun = 200000)
+    )
+  )
+}
+
+lme_variance_components <- function(fit) {
+  vc <- as.data.frame(lme4::VarCorr(fit))
+  get_variance <- function(group) {
+    value <- vc$vcov[
+      vc$grp == group & vc$var1 == "(Intercept)" & is.na(vc$var2)
+    ]
+    if (length(value) != 1L) {
+      stop("Cannot identify variance for ", group)
+    }
+    value
+  }
+  team_var <- get_variance("team_unit")
+  match_var <- get_variance("tournament_match_id")
+  residual_var <- sigma(fit)^2
+  total <- team_var + match_var + residual_var
+  messages <- fit@optinfo$conv$lme4$messages
+  data.frame(
+    team_random_variance = team_var,
+    match_random_variance = match_var,
+    residual_variance = residual_var,
+    team_random_ratio = team_var / total,
+    match_random_ratio = match_var / total,
+    residual_ratio = residual_var / total,
+    singular_fit = lme4::isSingular(fit, tol = 1e-4),
+    convergence_messages = if (is.null(messages)) {
+      ""
+    } else {
+      paste(messages, collapse = "; ")
+    },
+    stringsAsFactors = FALSE
+  )
+}
+
+lme_contrast <- function(fit, contrast, contrast_name) {
+  beta_names <- names(lme4::fixef(fit))
+  if (is.null(names(contrast)) || !setequal(names(contrast), beta_names)) {
+    stop(
+      "Contrast names must match fitted fixed-effect coefficients."
+    )
+  }
+  test <- lmerTest::contest1D(
+    fit,
+    L = unname(contrast[beta_names]),
+    ddf = "Satterthwaite",
+    confint = TRUE,
+    level = .95
+  )
+  data.frame(
+    contrast = contrast_name,
+    estimate = test[1, "Estimate"],
+    std_error = test[1, "Std. Error"],
+    df = test[1, "df"],
+    t = test[1, "t value"],
+    p_value = test[1, "Pr(>|t|)"],
+    ci_low = test[1, "lower"],
+    ci_high = test[1, "upper"],
+    stringsAsFactors = FALSE
+  )
+}
+
+cohens_d_by_level <- function(data, a, b, outcome = "dpi_pls_10") {
+  x <- data[data$level == a, outcome]
+  y <- data[data$level == b, outcome]
+  pooled <- sqrt(
+    ((length(x) - 1) *
+      var(x, na.rm = TRUE) +
+      (length(y) - 1) * var(y, na.rm = TRUE)) /
+      (length(x) + length(y) - 2)
+  )
+  (mean(x, na.rm = TRUE) - mean(y, na.rm = TRUE)) / pooled
+}
+
+lme_term_row <- function(fit, term, n, label = term) {
+  label <- unname(as.character(label))[1]
+  tab <- coef(summary(fit, ddf = "Satterthwaite"))
+  if (!term %in% rownames(tab)) {
+    stop("Fixed-effect term not found: ", term)
+  }
+  estimate <- tab[term, "Estimate"]
+  se <- tab[term, "Std. Error"]
+  df <- tab[term, "df"]
+  data.frame(
+    term = label,
+    estimate = estimate,
+    std_error = se,
+    df = df,
+    t = tab[term, "t value"],
+    p_value = tab[term, "Pr(>|t|)"],
+    ci_low = estimate - qt(.975, df) * se,
+    ci_high = estimate + qt(.975, df) * se,
+    n = n,
+    stringsAsFactors = FALSE
+  )
+}
+
+fisher_correlation <- function(x, y) {
+  complete <- complete.cases(x, y)
+  x <- x[complete]
+  y <- y[complete]
+  r <- cor(x, y)
+  n <- length(x)
+  z <- atanh(max(min(r, .999999), -.999999))
+  se <- 1 / sqrt(max(n - 3, 1))
+  data.frame(
+    n = n,
+    r = r,
+    ci_low = tanh(z - 1.96 * se),
+    ci_high = tanh(z + 1.96 * se),
+    z = z * sqrt(max(n - 3, 1)),
+    p_value = 2 * pnorm(-abs(z * sqrt(max(n - 3, 1))))
+  )
+}
+
+# Track only pages generated in this render; never include stale prior pages.
+figure_pages <- new.env(parent = emptyenv())
+figure_page_name <- function(name, page) {
+  if (page == 1L) return(name)
+  paste0(tools::file_path_sans_ext(name), sprintf("_page%02d.png", page))
+}
+wrap_label <- function(x, width = 30) vapply(x,
+  function(z) paste(strwrap(z, width = width), collapse = "\n"), character(1))
+
+level_colors <- c(
+  "U17" = "#6C8EBF",
+  "FWC 2022" = "#C0504D",
+  "FWC 2026" = "#4F9D69"
+)
+
+plot_correlation_heatmap <- function(
+  data,
+  vars,
+  title,
+  file_name,
+  label_fun = label_var
+) {
+  vars <- vars[vars %in% names(data)]
+
+  vars <- vars[vapply(
+    vars,
+    function(v) sum(!is.na(data[[v]])) >= 3,
+    logical(1)
+  )]
+
+  if (length(vars) < 2) {
+    return(invisible(NULL))
+  }
+
+  corr <- cor(
+    data[, vars, drop = FALSE],
+    use = "pairwise.complete.obs"
+  )
+
+  labels_local <- label_fun(colnames(corr))
+
+  draw_heatmap <- function() {
+    old_par <- par(mar = c(11, 11, 4, 6))
+    on.exit(par(old_par), add = TRUE)
+
+    image(
+      seq_len(ncol(corr)),
+      seq_len(nrow(corr)),
+      t(corr[nrow(corr):1, ]),
+      col = colorRampPalette(
+        c("#b2182b", "white", "#2166ac")
+      )(101),
+      zlim = c(-1, 1),
+      axes = FALSE,
+      main = title,
+      xlab = "",
+      ylab = ""
+    )
+
+    axis(
+      1,
+      at = seq_len(ncol(corr)),
+      labels = labels_local,
+      las = 2,
+      cex.axis = 0.72
+    )
+
+    axis(
+      2,
+      at = seq_len(nrow(corr)),
+      labels = rev(labels_local),
+      las = 2,
+      cex.axis = 0.72
+    )
+
+    abline(
+      h = seq(0.5, nrow(corr) + 0.5, 1),
+      col = "white"
+    )
+
+    abline(
+      v = seq(0.5, ncol(corr) + 0.5, 1),
+      col = "white"
+    )
+
+    legend(
+      "right",
+      inset = -0.12,
+      legend = c("-1", "0", "1"),
+      fill = colorRampPalette(
+        c("#b2182b", "white", "#2166ac")
+      )(3),
+      title = "r",
+      xpd = TRUE,
+      bty = "n"
+    )
+  }
+
+  # Save to file
+  png(
+    file.path(figure_dir, file_name),
+    width = max(1250, 40 * ncol(corr)),
+    height = max(1050, 40 * nrow(corr)),
+    res = 130
+  )
+
+  draw_heatmap()
+  dev.off()
+
+  # Display in the knitted Markdown document
+  draw_heatmap()
+
+  invisible(corr)
+}
+
+plot_box_grid <- function(data, vars, title, file_name, label_fun = label_var) {
+  vars <- vars[vars %in% names(data)]
+  vars <- vars[vapply(vars, function(v) sum(is.finite(data[[v]])) >= 3, logical(1))]
+  if (!length(vars)) stop("No finite variables for boxplot: ", file_name)
+  pages <- split(vars, ceiling(seq_along(vars) / 6))
+  files <- character(length(pages))
+  for (page in seq_along(pages)) {
+    vv <- pages[[page]]; nc <- min(3, length(vv)); nr <- ceiling(length(vv) / nc)
+    files[page] <- figure_page_name(file_name, page)
+    png(file.path(figure_dir, files[page]), width = 600 * nc, height = 540 * nr, res = 130)
+    par(mfrow = c(nr, nc), mar = c(5, 4.8, 5, 1), oma = c(0, 0, 3, 0))
+    for (v in vv) {
+      boxplot(data[[v]] ~ data$level, col = level_colors[levels(data$level)],
+        main = wrap_label(label_fun(v), 29), cex.main = .9, xlab = "", ylab = "",
+        cex.axis = .85)
+      stripchart(data[[v]] ~ data$level, vertical = TRUE, method = "jitter",
+        pch = 21, bg = "#1F293333", col = "#1F293333", add = TRUE)
+    }
+    mtext(paste0(title, " (", page, "/", length(pages), ")"), outer = TRUE, font = 2)
+    dev.off()
+  }
+  assign(file_name, files, envir = figure_pages)
+  invisible(files)
+}
+
+plot_scatter_grid <- function(data, x_vars, y_vars, title, file_name, label_fun = label_var) {
+  x_vars <- x_vars[x_vars %in% names(data)]; y_vars <- y_vars[y_vars %in% names(data)]
+  pairs <- expand.grid(x_var = x_vars, y_var = y_vars, stringsAsFactors = FALSE)
+  pairs <- pairs[vapply(seq_len(nrow(pairs)), function(i)
+    sum(is.finite(data[[pairs$x_var[i]]]) & is.finite(data[[pairs$y_var[i]]])) >= 10,
+    logical(1)), , drop = FALSE]
+  if (!nrow(pairs)) stop("No finite scatterplot pairs: ", file_name)
+  pages <- split(seq_len(nrow(pairs)), ceiling(seq_len(nrow(pairs)) / 6))
+  files <- character(length(pages))
+  for (page in seq_along(pages)) {
+    ix <- pages[[page]]; nc <- min(3, length(ix)); nr <- ceiling(length(ix) / nc)
+    files[page] <- figure_page_name(file_name, page)
+    png(file.path(figure_dir, files[page]), width = 620 * nc, height = 570 * nr, res = 130)
+    par(mfrow = c(nr, nc), mar = c(6.5, 6, 3.8, 1), oma = c(0, 0, 3, 0))
+    for (i in ix) {
+      x <- pairs$x_var[i]; y <- pairs$y_var[i]
+      ok <- is.finite(data[[x]]) & is.finite(data[[y]]) & !is.na(data$level)
+      work <- data[ok, , drop = FALSE]
+      plot(work[[x]], work[[y]], pch = 21,
+        bg = level_colors[as.character(work$level)], col = "white",
+        xlab = wrap_label(label_fun(x), 29), ylab = wrap_label(label_fun(y), 29),
+        main = "Unadjusted association", cex.lab = .85, cex.axis = .85)
+      if (nrow(work) >= 3 && sd(work[[x]]) > 0) abline(lm(work[[y]] ~ work[[x]]), lwd = 2)
+    }
+    mtext(paste0(title, " (", page, "/", length(pages), ")"), outer = TRUE, font = 2)
+    dev.off()
+  }
+  assign(file_name, files, envir = figure_pages)
+  invisible(files)
+}
+
+plot_pca_scree <- function(
+  eigen_table,
+  file_name = "figure_3a_pca_scree.png"
+) {
+  draw_scree <- function() {
+    old_par <- par(mar = c(5, 5, 4, 2))
+    on.exit(par(old_par), add = TRUE)
+
+    plot(
+      seq_len(nrow(eigen_table)),
+      eigen_table$eigenvalue,
+      type = "b",
+      pch = 19,
+      xlab = "Component",
+      ylab = "Eigenvalue",
+      main = "PCA scree plot for DPI candidate variables",
+      xaxt = "n"
+    )
+
+    axis(
+      1,
+      at = seq_len(nrow(eigen_table)),
+      labels = eigen_table$component
+    )
+
+    abline(
+      h = 1,
+      lty = 2,
+      col = "#C0504D"
+    )
+
+    text(
+      seq_len(nrow(eigen_table)),
+      eigen_table$eigenvalue,
+      labels = round(
+        eigen_table$variance_explained * 100,
+        1
+      ),
+      pos = 3,
+      cex = 0.75
+    )
+  }
+
+  # Save to PNG
+  png(
+    file.path(figure_dir, file_name),
+    width = 1050,
+    height = 720,
+    res = 130
+  )
+
+  draw_scree()
+  dev.off()
+
+  # Display in R Markdown / Quarto
+  draw_scree()
+
+  invisible(NULL)
+}
+
+plot_pca_loading_heatmap <- function(
+  loadings_df,
+  file_name = "figure_3b_pca_loading_heatmap.png"
+) {
+  loadings_df$component <- as.character(unlist(
+    loadings_df$component,
+    use.names = FALSE
+  ))
+  loadings_df$variable <- as.character(unlist(
+    loadings_df$variable,
+    use.names = FALSE
+  ))
+  loadings_df$label <- as.character(unlist(
+    loadings_df$label,
+    use.names = FALSE
+  ))
+  loadings_df$loading <- as.numeric(unlist(
+    loadings_df$loading,
+    use.names = FALSE
+  ))
+  loadings_df <- loadings_df[
+    complete.cases(loadings_df[, c(
+      "component",
+      "variable",
+      "label",
+      "loading"
+    )]),
+  ]
+  if (nrow(loadings_df) == 0) {
+    return(invisible(NULL))
+  }
+  components <- unique(loadings_df$component)
+  variables <- unique(loadings_df$label[order(loadings_df$variable)])
+  mat <- matrix(
+    0,
+    nrow = length(variables),
+    ncol = length(components),
+    dimnames = list(variables, components)
+  )
+  for (i in seq_len(nrow(loadings_df))) {
+    mat[
+      as.character(loadings_df$label[[i]]),
+      as.character(loadings_df$component[[i]])
+    ] <-
+      as.numeric(loadings_df$loading[[i]])
+  }
+  png(
+    file.path(figure_dir, file_name),
+    width = 950,
+    height = max(650, 42 * nrow(mat)),
+    res = 130
+  )
+  old_par <- par(mar = c(5, 12, 4, 6))
+  image(
+    seq_len(ncol(mat)),
+    seq_len(nrow(mat)),
+    t(mat[nrow(mat):1, ]),
+    col = colorRampPalette(c("#b2182b", "white", "#2166ac"))(101),
+    zlim = c(-1, 1),
+    axes = FALSE,
+    xlab = "",
+    ylab = "",
+    main = "PCA loading heatmap"
+  )
+  axis(1, at = seq_len(ncol(mat)), labels = colnames(mat), las = 2)
+  axis(
+    2,
+    at = seq_len(nrow(mat)),
+    labels = rev(rownames(mat)),
+    las = 2,
+    cex.axis = .75
+  )
+  legend(
+    "right",
+    inset = -0.12,
+    legend = c("-1", "0", "1"),
+    fill = colorRampPalette(c("#b2182b", "white", "#2166ac"))(3),
+    title = "Loading",
+    xpd = TRUE,
+    bty = "n"
+  )
+  par(old_par)
+  dev.off()
+}
+
+plot_pca_loading_bars_by_component <- function(
+  loadings_df,
+  file_name = "figure_3c_pca_loading_bars_by_component.png"
+) {
+  loadings_df$component <- as.character(unlist(
+    loadings_df$component,
+    use.names = FALSE
+  ))
+  loadings_df$label <- as.character(unlist(
+    loadings_df$label,
+    use.names = FALSE
+  ))
+  loadings_df$loading <- as.numeric(unlist(
+    loadings_df$loading,
+    use.names = FALSE
+  ))
+  loadings_df <- loadings_df[
+    complete.cases(loadings_df[, c("component", "label", "loading")]),
+  ]
+  if (nrow(loadings_df) == 0) {
+    return(invisible(NULL))
+  }
+  components <- unique(loadings_df$component)
+  png(
+    file.path(figure_dir, file_name),
+    width = 1400,
+    height = max(850, 360 * length(components)),
+    res = 130
+  )
+  old_par <- par(mfrow = c(length(components), 1), mar = c(5, 12, 3, 1))
+  for (component_name in components) {
+    sub <- loadings_df[loadings_df$component == component_name, ]
+    sub <- sub[order(sub$loading), ]
+    cols <- ifelse(sub$loading >= 0, "#2E74B5", "#C0504D")
+    barplot(
+      sub$loading,
+      names.arg = sub$label,
+      horiz = TRUE,
+      las = 1,
+      col = cols,
+      xlab = "Loading",
+      main = paste("PCA loadings:", component_name),
+      cex.names = .75
+    )
+    abline(v = c(-loading_cutoff, loading_cutoff), lty = 2, col = "gray50")
+    abline(v = 0, col = "gray40")
+  }
+  par(old_par)
+  dev.off()
+}
+
+plot_pca_loading_compact <- function(
+  loadings_df,
+  file_name = "figure_3_dpi_pca_loadings.png"
+) {
+  loadings_df <- loadings_df[loadings_df$abs_loading >= loading_cutoff, ]
+  if (nrow(loadings_df) == 0) {
+    return(invisible(NULL))
+  }
+  loadings_df <- loadings_df[
+    order(as.integer(sub(".*_", "", loadings_df$component)), loadings_df$abs_loading),
+  ]
+  png(file.path(figure_dir, file_name), width = 1750,
+    height = max(850, 54 * nrow(loadings_df)), res = 130)
+  old_par <- par(mar = c(5, 13, 4, 1))
+  bar_cols <- ifelse(loadings_df$loading >= 0, "#2E74B5", "#C0504D")
+  barplot(
+    loadings_df$loading,
+    names.arg = paste(sub("dpi_component_", "PC", loadings_df$component), loadings_df$label, sep = ": "),
+    horiz = TRUE,
+    las = 1,
+    col = bar_cols,
+    xlab = "Loading",
+    main = "Salient PCA loadings used to define DPI",
+    cex.names = .75
+  )
+  abline(v = c(-loading_cutoff, loading_cutoff), col = "gray60", lty = 2)
+  abline(v = 0, col = "gray50")
+  par(old_par)
+  dev.off()
+}
+
+plot_forest <- function(
+  data,
+  estimate_col,
+  low_col,
+  high_col,
+  label_col,
+  title,
+  xlab,
+  file_name
+) {
+  if (nrow(data) == 0) {
+    return(invisible(NULL))
+  }
+  data <- data[order(data[[estimate_col]]), ]
+  png(
+    file.path(figure_dir, file_name),
+    width = 1200,
+    height = max(520, 95 * nrow(data)),
+    res = 130
+  )
+  old_par <- par(mar = c(5, 13, 4, 2))
+  plot_range <- range(c(data[[low_col]], data[[high_col]], 0), na.rm = TRUE)
+  plot(
+    data[[estimate_col]],
+    seq_len(nrow(data)),
+    xlim = plot_range,
+    yaxt = "n",
+    pch = 19,
+    xlab = xlab,
+    ylab = "",
+    main = title
+  )
+  axis(
+    2,
+    at = seq_len(nrow(data)),
+    labels = data[[label_col]],
+    las = 1,
+    cex.axis = .8
+  )
+  abline(v = 0, col = "gray60", lty = 2)
+  segments(
+    data[[low_col]],
+    seq_len(nrow(data)),
+    data[[high_col]],
+    seq_len(nrow(data)),
+    lwd = 2
+  )
+  par(old_par)
+  dev.off()
+}
+
+plot_pls_outer_weights <- function(weights_df, file_name = "figure_15_pls_outer_weights.png") {
+  weights_df <- weights_df[is.finite(weights_df$outer_weight), , drop = FALSE]
+  pages <- split(weights_df, weights_df$column)
+  files <- character(length(pages))
+  for (page in seq_along(pages)) {
+    d <- pages[[page]]
+    d$display <- ifelse(d$row %in% indicator_map$sem_indicator,
+      as.character(label_var(indicator_map$original_variable[match(d$row, indicator_map$sem_indicator)])),
+      d$row)
+    d <- d[order(d$outer_weight), ]
+    files[page] <- figure_page_name(file_name, page)
+    png(file.path(figure_dir, files[page]), width = 1750,
+      height = max(650, 65 * nrow(d)), res = 130)
+    par(mar = c(5, 24, 4, 2))
+    barplot(d$outer_weight, names.arg = d$display, horiz = TRUE, las = 1,
+      col = ifelse(d$outer_weight >= 0, "#2E74B5", "#C0504D"),
+      xlab = "Estimated formative outer weight",
+      main = paste("Outer weights feeding", unique(d$column)), cex.names = .85)
+    abline(v = 0, col = "gray50")
+    dev.off()
+  }
+  assign(file_name, files, envir = figure_pages)
+  invisible(files)
+}
+
+plot_construct_correlation_heatmap <- function(
+  scores_df,
+  file_name = "figure_16_pls_construct_correlations.png"
+) {
+  scores_df <- scores_df[,
+    vapply(scores_df, is.numeric, logical(1)),
+    drop = FALSE
+  ]
+  if (ncol(scores_df) < 2) {
+    return(invisible(NULL))
+  }
+  corr <- cor(scores_df, use = "pairwise.complete.obs")
+  png(file.path(figure_dir, file_name), width = 950, height = 820, res = 130)
+  old_par <- par(mar = c(8, 8, 4, 6))
+  image(
+    seq_len(ncol(corr)),
+    seq_len(nrow(corr)),
+    t(corr[nrow(corr):1, ]),
+    col = colorRampPalette(c("#b2182b", "white", "#2166ac"))(101),
+    zlim = c(-1, 1),
+    axes = FALSE,
+    main = "PLS construct-score correlations",
+    xlab = "",
+    ylab = ""
+  )
+  axis(
+    1,
+    at = seq_len(ncol(corr)),
+    labels = colnames(corr),
+    las = 2,
+    cex.axis = .8
+  )
+  axis(
+    2,
+    at = seq_len(nrow(corr)),
+    labels = rev(rownames(corr)),
+    las = 2,
+    cex.axis = .8
+  )
+  legend(
+    "right",
+    inset = -0.12,
+    legend = c("-1", "0", "1"),
+    fill = colorRampPalette(c("#b2182b", "white", "#2166ac"))(3),
+    title = "r",
+    xpd = TRUE,
+    bty = "n"
+  )
+  par(old_par)
+  dev.off()
+}
+
+plot_pls_diagram <- function(file_name) {
+  components <- unname(latent_component_names); k <- length(components)
+  yy <- seq(.94, .06, length.out = k)
+  png(file.path(figure_dir, file_name), width = 2100, height = max(1500, 300 * k), res = 150)
+  par(mar = c(1, 1, 4, 1))
+  plot.new(); plot.window(xlim = c(0, 1), ylim = c(0, 1))
+  title("Extended DPI: retained indicators and formative components")
+  rect(.86, .47, .99, .53, col = "#D8E8F5", border = "#2E74B5")
+  text(.925, .5, "DPI", font = 2)
+  for (j in seq_along(components)) {
+    component <- components[j]; d <- indicator_map[indicator_map$latent_component == component, ]
+    half <- min(.035, .35 / k)
+    yi <- if (nrow(d) == 1) yy[j] else seq(yy[j] + half, yy[j] - half, length.out = nrow(d))
+    rect(.53, yy[j] - half, .76, yy[j] + half, col = "#EEF2F6", border = "#65758B")
+    wi <- component_weights$outer_weight[match(component, component_weights$row)]
+    text(.645, yy[j], paste0(component, "\nHOC weight = ", fmt(wi, 3)), cex = .8)
+    arrows(.76, yy[j], .86, .5, length = .055, col = "#65758B")
+    for (i in seq_len(nrow(d))) {
+      text(.01, yi[i], wrap_label(label_var(d$original_variable[i]), 48), adj = c(0, .5), cex = .72)
+      arrows(.43, yi[i], .53, yy[j], length = .045, col = "#8A97A6")
+      w <- lower_order_indicator_weights$outer_weight[match(d$sem_indicator[i], lower_order_indicator_weights$row)]
+      text(.46, yi[i], fmt(w, 3), pos = 3, cex = .65)
+    }
+  }
+  mtext("Formative weights are algebraic contributions; arrows do not imply causation or independent validity.",
+    side = 1, line = -1, cex = .75)
+  dev.off()
+}
+
+plot_higher_order_bootstrap <- function(file_name) {
+  png(file.path(figure_dir, file_name), width = 1550,
+    height = max(750, 80 * length(latent_component_names)), res = 130)
+  on.exit(dev.off())
+  if (!run_bootstrap) {
+    plot.new(); text(.5, .5, "Bootstrap inference was disabled for this render.")
+    return(invisible(NULL))
+  }
+  d <- bootstrap_results[grepl("^dpi_weight:", bootstrap_results$parameter), ]
+  if (!nrow(d)) stop("No higher-order bootstrap weights were generated.")
+  d$component <- sub("->DPI$", "", sub("^dpi_weight:", "", d$parameter))
+  d <- d[match(unname(latent_component_names), d$component), ]
+  par(mar = c(5, 16, 6, 2))
+  cols <- ifelse(d$p_fdr < alpha, "#2E74B5", "#8A97A6")
+  plot(d$estimate, seq_len(nrow(d)), xlim = range(c(d$ci_95_low, d$ci_95_high, 0), na.rm = TRUE),
+    yaxt = "n", xlab = "Higher-order formative weight and percentile 95% CI", ylab = "",
+    main = "Bootstrap evidence for component contributions", pch = 19, col = cols)
+  segments(d$ci_95_low, seq_len(nrow(d)), d$ci_95_high, seq_len(nrow(d)), col = cols, lwd = 2)
+  axis(2, seq_len(nrow(d)), paste0(d$component, " | q ", fmt_p(d$p_fdr)), las = 1, cex.axis = .8)
+  abline(v = 0, lty = 2, col = "gray50")
+  legend("top", inset = c(0, -.10), xpd = NA, horiz = TRUE,
+    c("BH q < .05", "BH q >= .05"), col = c("#2E74B5", "#8A97A6"), pch = 19, bty = "n", cex = .8)
+}
+
+include_saved_figures <- function(file_names) {
+  file_names <- unlist(lapply(file_names, function(f) {
+    if (exists(f, envir = figure_pages, inherits = FALSE)) get(f, envir = figure_pages) else f
+  }), use.names = FALSE)
+  full_paths <- file.path(figure_dir, file_names)
+  missing <- full_paths[!file.exists(full_paths)]
+  if (length(missing) > 0) {
+    stop("Missing generated figure file(s): ", paste(missing, collapse = ", "))
+  }
+  local_paths <- file.path(report_figure_dir, basename(file_names))
+  needs_copy <- !file.exists(local_paths) |
+    file.info(full_paths)$mtime > file.info(local_paths)$mtime
+  needs_copy[is.na(needs_copy)] <- TRUE
+  if (any(needs_copy, na.rm = TRUE)) {
+    file.copy(full_paths[needs_copy], local_paths[needs_copy], overwrite = TRUE)
+  }
+  include_paths <- normalizePath(local_paths, winslash = "/", mustWork = TRUE)
+  if (requireNamespace("knitr", quietly = TRUE)) {
+    return(knitr::include_graphics(include_paths))
+  }
+  include_paths
+}
+```
+
+## Data Preparation and Team-Match Aggregation
+
+The script links each tournament-specific match number to FIFA's official
+calendar API. Match numbers are never joined without the tournament identifier.
+The resulting `match_status`, `went_to_extra_time`, and
+`match_duration_minutes` fields are retained in the analysis outputs.
+
+For adult matches classified by FIFA as decided in extra time (`ResultType = 3`)
+or by penalties (`ResultType = 2`), nominal duration is 120 minutes. For the
+2025 U17 tournament, penalty shootouts followed normal time directly, so every
+match has a nominal duration of 90 minutes. FIFA's `MatchTime` field is saved
+only for auditing because it can include an event/shootout clock and is not a
+consistent playing-duration measure.
+
+Player exposure is estimated separately from match duration and exclusively
+from FIFA's live-match API. `IdPlayerOff`, `IdPlayerOn`, `Minute`, and `Period`
+identify substitution intervals; roster status identifies starters. A starter
+without an off event is assigned the applicable 90- or 120-minute endpoint,
+and a listed substitute without an on event is assigned zero minutes. PDF
+substitution annotations are not extracted or used. Player cumulative
+variables are converted to per-90 rates using this API-derived player-specific
+denominator. Repeated team-level event counts are instead converted using the
+match-duration denominator.
+
+```{r load-and-aggregate}
+raw <- read.csv(input_csv, stringsAsFactors = FALSE, check.names = FALSE)
+
+# Accept either an already converted proportion or the legacy "made/won" text.
+if ("tackles_made_won" %in% names(raw)) {
+  raw$tackles_made_won <- tackles_made_won_proportion(raw$tackles_made_won)
+}
+
+# creating goals_conceded
+raw$goals_conceded <- raw$opponent_goals
+
+numeric_candidates <- unique(c(
+  dpi_inputs,
+  target_vars,
+  "team_goals",
+  "opponent_goals",
+  "minutes_played",
+  "match_number",
+  "defensive_high_width",
+  "defensive_high_height",
+  "defensive_mid_width",
+  "defensive_mid_height",
+  "defensive_low_width",
+  "defensive_low_height",
+  "team_pushing_on",
+  "team_pushing_on_into_pressing",
+  "team_points"
+))
+
+for (var in intersect(numeric_candidates, names(raw))) {
+  raw[[var]] <- parse_numeric(raw[[var]])
+}
+
+# Match duration and player exposure are created upstream by
+# data_extraction/fifa_match_minutes.py and main_workflow.py. Requiring these
+# columns prevents the analysis from silently repairing a stale 90-minute CSV.
+required_fifa_columns <- c(
+  "minutes_played",
+  "minutes_played_api",
+  "minutes_played_source",
+  "api_substitution_observed",
+  "substitution_on_minute_api",
+  "substitution_off_minute_api",
+  "substitution_on_period_api",
+  "substitution_off_period_api",
+  "fifa_player_id",
+  "fifa_role",
+  "fifa_position_code",
+  "fifa_position",
+  "match_duration_minutes",
+  "went_to_extra_time",
+  "match_status",
+  "fifa_match_id",
+  "fifa_stage_id",
+  "fifa_stage",
+  "fifa_result_type",
+  "fifa_match_time",
+  "fifa_home_team",
+  "fifa_away_team",
+  "fifa_calendar_url",
+  "fifa_live_url"
+)
+missing_fifa_columns <- setdiff(required_fifa_columns, names(raw))
+if (length(missing_fifa_columns) > 0) {
+  stop(
+    "The reconciled input predates the FIFA-duration extraction fix. Missing: ",
+    paste(missing_fifa_columns, collapse = ", "),
+    ". Regenerate FIFA metadata, player extraction files, and the reconciled CSV."
+  )
+}
+
+raw$match_number <- suppressWarnings(as.integer(raw$match_number))
+raw$match_duration_minutes <- suppressWarnings(
+  as.numeric(raw$match_duration_minutes)
+)
+raw$minutes_played_api <- suppressWarnings(as.numeric(raw$minutes_played_api))
+raw$minutes_played <- suppressWarnings(as.numeric(raw$minutes_played))
+raw$substitution_on_minute_api <- suppressWarnings(
+  as.numeric(raw$substitution_on_minute_api)
+)
+raw$substitution_off_minute_api <- suppressWarnings(
+  as.numeric(raw$substitution_off_minute_api)
+)
+raw$went_to_extra_time <- tolower(
+  trimws(as.character(raw$went_to_extra_time))
+) %in%
+  c("true", "1", "yes")
+
+match_metadata_columns <- c(
+  "fifa_match_id",
+  "fifa_stage_id",
+  "fifa_stage",
+  "fifa_result_type",
+  "fifa_match_time",
+  "fifa_home_team",
+  "fifa_away_team",
+  "went_to_extra_time",
+  "match_status",
+  "match_duration_minutes",
+  "fifa_calendar_url",
+  "fifa_live_url"
+)
+fifa_match_metadata <- unique(raw[, c(
+  "level",
+  "match_number",
+  match_metadata_columns
+)])
+names(fifa_match_metadata)[names(fifa_match_metadata) == "level"] <- "level_raw"
+fifa_match_key <- paste(
+  fifa_match_metadata$level_raw,
+  fifa_match_metadata$match_number,
+  sep = "|"
+)
+if (any(duplicated(fifa_match_key))) {
+  stop("Conflicting FIFA metadata were found for a tournament/match key.")
+}
+write_csv(fifa_match_metadata, "fifa_match_duration_metadata.csv")
+
+# Player exposure is already derived upstream from FIFA API roster status,
+# substitution events, and the official 90- or 120-minute match endpoint.
+raw$player_minutes_on_field <- raw$minutes_played
+raw$player_minutes_source <- raw$minutes_played_source
+
+api_minute_mismatch <-
+  !is.finite(raw$minutes_played_api) |
+  raw$player_minutes_on_field != raw$minutes_played_api |
+  !is.finite(raw$substitution_on_minute_api) |
+  !is.finite(raw$substitution_off_minute_api) |
+  raw$substitution_off_minute_api - raw$substitution_on_minute_api !=
+    raw$minutes_played_api |
+  tolower(trimws(raw$role)) != tolower(trimws(raw$fifa_role)) |
+  toupper(trimws(raw$position)) != toupper(trimws(raw$fifa_position)) |
+  !grepl("^fifa_api_", raw$player_minutes_source)
+api_minute_mismatch[is.na(api_minute_mismatch)] <- TRUE
+if (any(api_minute_mismatch)) {
+  stop(
+    "Player exposure is not exclusively FIFA API-derived for ",
+    sum(api_minute_mismatch),
+    " rows. Regenerate the upstream extraction files."
+  )
+}
+
+invalid_player_exposure <-
+  !is.finite(raw$player_minutes_on_field) |
+  raw$player_minutes_on_field <= 0 |
+  raw$player_minutes_on_field > raw$match_duration_minutes
+if (any(invalid_player_exposure)) {
+  stop("Missing or invalid reconciled player exposure was found.")
+}
+
+player_exposure_columns <- intersect(
+  c(
+    "level",
+    "match_number",
+    "game",
+    "team",
+    "number",
+    "player_name",
+    "position",
+    "role",
+    "source_pdf",
+    "api_substitution_observed",
+    "substitution_on_minute_api",
+    "substitution_off_minute_api",
+    "substitution_on_minute_raw_api",
+    "substitution_off_minute_raw_api",
+    "substitution_on_minute_source_api",
+    "substitution_off_minute_source_api",
+    "substitution_on_period_api",
+    "substitution_off_period_api",
+    "minutes_played_api",
+    "player_minutes_on_field",
+    "player_minutes_source",
+    "fifa_match_id",
+    "fifa_result_type",
+    "match_status",
+    "went_to_extra_time",
+    "match_duration_minutes",
+    "fifa_live_url"
+  ),
+  names(raw)
+)
+write_csv(
+  raw[, player_exposure_columns, drop = FALSE],
+  "player_minutes_on_field_audit.csv"
+)
+
+if ("role" %in% names(raw)) {
+  raw <- raw[tolower(trimws(as.character(raw$role))) == "starter", ]
+}
+
+if ("position" %in% names(raw)) {
+  raw <- raw[!toupper(trimws(as.character(raw$position))) %in% c("GK", "G"), ]
+}
+
+raw <- raw[raw$player_minutes_on_field >= 90, ]
+
+# Player-level cumulative variables use each player's corrected exposure.
+player_per90 <- unique(c(
+  setdiff(iv_gps, "top_speed_kmh"),
+  player_action_counts
+))
+for (var in intersect(player_per90, names(raw))) {
+  raw[[var]] <- ifelse(
+    raw$player_minutes_on_field > 0,
+    raw[[var]] / raw$player_minutes_on_field * 90,
+    NA_real_
+  )
+}
+
+# Team-level event counts are repeated on player rows. Normalize these by the
+# official nominal match duration, not by an individual player's exposure.
+team_per90 <- c(
+  "total_pressures",
+  "direct_pressures",
+  "pressing_direction_inside",
+  "pressing_direction_outside",
+  "forced_turnovers",
+  "team_pushing_on",
+  "team_pushing_on_into_pressing"
+)
+for (var in intersect(team_per90, names(raw))) {
+  raw[[var]] <- raw[[var]] / raw$match_duration_minutes * 90
+}
+
+derive_area <- function(new_col, width_col, height_col) {
+  if (all(c(width_col, height_col) %in% names(raw))) {
+    raw[[new_col]] <<- raw[[width_col]] * raw[[height_col]]
+  }
+}
+derive_area(
+  "defensive_high_area",
+  "defensive_high_width",
+  "defensive_high_height"
+)
+derive_area("defensive_mid_area", "defensive_mid_width", "defensive_mid_height")
+derive_area("defensive_low_area", "defensive_low_width", "defensive_low_height")
+
+if (!"goals_suffered" %in% names(raw) && "opponent_goals" %in% names(raw)) {
+  raw$goals_suffered <- raw$opponent_goals
+}
+
+stage_source <- if ("stage" %in% names(raw)) {
+  raw$stage
+} else if ("stage_label" %in% names(raw)) {
+  raw$stage_label
+} else {
+  rep("", nrow(raw))
+}
+group_stage_source <- if ("group_stage" %in% names(raw)) {
+  raw$group_stage
+} else {
+  rep("", nrow(raw))
+}
+raw$stage_label <- ifelse(
+  nchar(trimws(stage_source)) > 0,
+  stage_source,
+  group_stage_source
+)
+raw$is_group_phase <- is_group_phase_label(raw$stage_label)
+
+id_cols <- c("level", "match_number", "team", "game")
+numeric_cols <- setdiff(
+  names(raw)[vapply(raw, is.numeric, FUN.VALUE = logical(1))],
+  "match_number"
+)
+
+team_match <- aggregate(raw[numeric_cols], raw[id_cols], function(x) {
+  mean(x, na.rm = TRUE)
+})
+
+# All selected player-derived indicators use arithmetic means, including
+# interceptions, blocks and clearances. No subset sums overwrite these means.
+
+stage_labels <- aggregate(raw["stage_label"], raw[id_cols], first_nonblank)
+team_match <- merge(team_match, stage_labels, by = id_cols, all.x = TRUE)
+
+team_match$level_raw <- team_match$level
+team_match_key <- paste(
+  team_match$level_raw,
+  team_match$match_number,
+  sep = "|"
+)
+team_match_fifa_index <- match(team_match_key, fifa_match_key)
+if (any(is.na(team_match_fifa_index))) {
+  stop("A team-match row could not be linked back to FIFA match metadata.")
+}
+team_match_metadata_columns <- c(
+  "fifa_match_id",
+  "fifa_stage",
+  "fifa_result_type",
+  "fifa_match_time",
+  "went_to_extra_time",
+  "match_status",
+  "match_duration_minutes",
+  "fifa_calendar_url",
+  "fifa_live_url"
+)
+for (column in team_match_metadata_columns) {
+  team_match[[column]] <-
+    fifa_match_metadata[[column]][team_match_fifa_index]
+}
+team_match$level <- labels[team_match$level_raw]
+team_match$level <- factor(
+  team_match$level,
+  levels = c("U17", "FWC 2022", "FWC 2026")
+)
+team_match$is_group_phase <- is_group_phase_label(team_match$stage_label)
+analysis_matches <- team_match
+
+analysis_matches$tournament_unit <- as.character(analysis_matches$level)
+analysis_matches$tournament_match_id <- paste0(
+  analysis_matches$level_raw,
+  "_M",
+  sprintf("%03d", as.integer(analysis_matches$match_number))
+)
+analysis_matches$match_id <- analysis_matches$tournament_match_id
+analysis_matches$team_unit <- paste(
+  analysis_matches$level_raw,
+  analysis_matches$team,
+  sep = "__"
+)
+
+dataset_check <- aggregate(
+  list(
+    team_match_rows = analysis_matches$team,
+    matches = analysis_matches$tournament_match_id
+  ),
+  list(level = analysis_matches$level),
+  function(x) length(unique(x))
+)
+dataset_check$team_match_rows <- as.integer(table(
+  analysis_matches$level
+)[as.character(dataset_check$level)])
+dataset_check <- dataset_check[, c("level", "team_match_rows", "matches")]
+
+duration_check <- aggregate(
+  list(
+    matches = analysis_matches$tournament_match_id,
+    extra_time_matches = analysis_matches$tournament_match_id
+  ),
+  list(level = analysis_matches$level),
+  function(x) length(unique(x))
+)
+duration_check$extra_time_matches <- vapply(
+  as.character(duration_check$level),
+  function(level_name) {
+    length(unique(
+      analysis_matches$tournament_match_id[
+        analysis_matches$level == level_name &
+          analysis_matches$went_to_extra_time
+      ]
+    ))
+  },
+  integer(1)
+)
+duration_check$normal_time_matches <-
+  duration_check$matches - duration_check$extra_time_matches
+
+write_csv(dataset_check, "pls_sem_dataset_check.csv")
+write_csv(duration_check, "fifa_match_duration_check.csv")
+display_table(dataset_check)
+display_table(duration_check)
+```
+
+# Results
+
+## Sample Characteristics and Pre-Model Descriptives
+
+The reconciled dataset was first summarized before indicator screening. The
+sample-flow table reports the eligible starting outfield-player observations
+used to construct each team-match row, the number of teams and matches, and the
+number of normal-time and extra-time matches. Descriptive statistics below are
+calculated at the team-match level after the prespecified per-90 conversions
+but before complete-case restriction for the PLS-SEM model.
+
+```{r sample-descriptives}
+sample_characteristics <- dataset_check
+sample_characteristics$eligible_player_observations <- vapply(
+  as.character(sample_characteristics$level),
+  function(level_name) {
+    sum(unname(labels[as.character(raw$level)]) == level_name)
+  },
+  integer(1)
+)
+sample_characteristics$teams <- vapply(
+  as.character(sample_characteristics$level),
+  function(level_name) {
+    length(unique(analysis_matches$team[analysis_matches$level == level_name]))
+  },
+  integer(1)
+)
+duration_index <- match(
+  as.character(sample_characteristics$level),
+  as.character(duration_check$level)
+)
+sample_characteristics$normal_time_matches <-
+  duration_check$normal_time_matches[duration_index]
+sample_characteristics$extra_time_matches <-
+  duration_check$extra_time_matches[duration_index]
+sample_characteristics <- sample_characteristics[, c(
+  "level",
+  "teams",
+  "matches",
+  "team_match_rows",
+  "eligible_player_observations",
+  "normal_time_matches",
+  "extra_time_matches"
+)]
+
+descriptive_variables <- intersect(
+  unique(c(dpi_inputs, target_vars)),
+  names(analysis_matches)
+)
+pre_model_descriptives <- bind_rows_base(lapply(
+  levels(analysis_matches$level),
+  function(level_name) {
+    tournament_rows <- analysis_matches[analysis_matches$level == level_name, ]
+    bind_rows_base(lapply(descriptive_variables, function(variable_name) {
+      values <- tournament_rows[[variable_name]]
+      values <- values[is.finite(values)]
+      data.frame(
+        tournament = level_name,
+        variable = variable_name,
+        label = as.character(label_var(variable_name)),
+        n = length(values),
+        mean = if (length(values) > 0) mean(values) else NA_real_,
+        sd = if (length(values) > 1) sd(values) else NA_real_,
+        median = if (length(values) > 0) median(values) else NA_real_,
+        minimum = if (length(values) > 0) min(values) else NA_real_,
+        maximum = if (length(values) > 0) max(values) else NA_real_,
+        stringsAsFactors = FALSE
+      )
+    }))
+  }
+))
+
+key_descriptive_variables <- c(
+  "total_pressures",
+  "direct_pressures",
+  "tackles_made_won",
+  "total_distance_m",
+  "zone_5_25_plus_kmh_m",
+  "top_speed_kmh",
+  target_vars
+)
+key_descriptives <- pre_model_descriptives[
+  pre_model_descriptives$variable %in% key_descriptive_variables,
+]
+key_descriptives <- key_descriptives[, c(
+  "tournament",
+  "label",
+  "n",
+  "mean",
+  "sd",
+  "median",
+  "minimum",
+  "maximum"
+)]
+
+write_csv(sample_characteristics, "pls_sem_sample_characteristics.csv")
+write_csv(pre_model_descriptives, "pls_sem_pre_model_descriptives.csv")
+display_table(sample_characteristics)
+display_table(key_descriptives)
+```
+
+**Interpretation.** The all-phases inventory contains
+`r sum(sample_characteristics$matches)` matches and
+`r sum(sample_characteristics$team_match_rows)` team-match observations before
+complete-case screening. It was constructed from
+`r format(sum(sample_characteristics$eligible_player_observations), big.mark = ",")`
+eligible player-match observations. The expected all-phases team-match counts
+are 208 for U17, 128
+for WC2022, and 208 for WC2026. Each match contributes one row per team, so the
+full pre-screening inventory is 544 team-match rows from 272 matches. FIFA's
+match feed classifies no U17 matches, five WC2022 matches, and nine WC2026
+matches as requiring extra time under the applicable tournament rules.
+
+## Indicator Screening and PCA
+
+
+
+```{r indicator-screening}
+# Check that every variable needed for DPI construction and validation exists
+# after the all-phases reconciliation step.
+missing_dpi_inputs <- setdiff(dpi_inputs, names(analysis_matches))
+missing_targets <- setdiff(target_vars, names(analysis_matches))
+if (length(missing_dpi_inputs) > 0 || length(missing_targets) > 0) {
+  stop(
+    paste0(
+      "Missing required analysis variable(s) after data preparation. ",
+      "Missing DPI inputs: ",
+      paste(missing_dpi_inputs, collapse = ", "),
+      ". Missing targets: ",
+      paste(missing_targets, collapse = ", "),
+      ". Check the reconciled input CSV or the derived-field section in the load-and-aggregate chunk."
+    )
+  )
+}
+
+candidate_coverage <- bind_rows_base(lapply(
+  levels(analysis_matches$level),
+  function(lev) {
+    d <- analysis_matches[analysis_matches$level == lev, ]
+    bind_rows_base(lapply(dpi_inputs, function(v) {
+      data.frame(
+        tournament = lev,
+        variable = v,
+        available_team_matches = sum(is.finite(d[[v]])),
+        total_team_matches = nrow(d),
+        stringsAsFactors = FALSE
+      )
+    }))
+  }
+))
+write_csv(candidate_coverage, "candidate_coverage.csv")
+knitr::kable(
+  candidate_coverage,
+  caption = "Candidate coverage before complete-case restriction"
+)
+
+# Use complete team-match rows for all candidate DPI indicators and validation
+# targets. This keeps the PLS-SEM, PCA, and validation models aligned to the
+# same analytic sample.
+complete_required <- c(dpi_inputs, target_vars)
+sem_work <- analysis_matches[
+  apply(is.finite(as.matrix(analysis_matches[, complete_required])), 1, all),
+]
+if (nrow(sem_work) < 40) {
+  stop(
+    "Too few complete all-phases team-match observations remain for PLS-SEM screening."
+  )
+}
+
+sample_flow <- bind_rows_base(lapply(
+  levels(analysis_matches$level),
+  function(lev) {
+    data.frame(
+      tournament = lev,
+      before_complete_case = sum(analysis_matches$level == lev),
+      after_complete_case = sum(sem_work$level == lev),
+      matches_after_complete_case = length(unique(sem_work$tournament_match_id[
+        sem_work$level == lev
+      ]))
+    )
+  }
+))
+write_csv(sample_flow, "complete_case_sample_flow.csv")
+match_cluster_audit <- aggregate(
+  list(available_team_observations = sem_work$team),
+  sem_work[c("level", "tournament_match_id")],
+  length
+)
+write_csv(match_cluster_audit, "match_cluster_audit.csv")
+if (any(match_cluster_audit$available_team_observations != 2)) {
+  warning(
+    "Some estimation matches have only one complete team observation; see match_cluster_audit.csv."
+  )
+}
+
+knitr::kable(sample_flow, caption = "Actual complete-case estimation sample")
+if (any(sample_flow$after_complete_case == 0)) {
+  stop("A tournament has no complete observations.")
+}
+candidate_sd <- vapply(sem_work[, dpi_inputs, drop = FALSE], sd, numeric(1))
+if (any(!is.finite(candidate_sd) | candidate_sd == 0)) {
+  stop(
+    "Constant/unavailable candidates: ",
+    paste(
+      names(candidate_sd)[!is.finite(candidate_sd) | candidate_sd == 0],
+      collapse = ", "
+    )
+  )
+}
+
+# Exploratory defensive-success ratio retained only for descriptive validation.
+# Higher forced_turnovers is better; lower ball_recovery_time is better.
+# The ratio therefore increases when a team forces more turnovers per unit of
+# recovery time. This variable is not used to construct or orient DPI.
+sem_work$def_success <- zscore(
+  sem_work$forced_turnovers / sem_work$ball_recovery_time
+)
+
+# Step 1: remove highly redundant candidate indicators before PCA.
+# The correlation screen is intentionally applied to the whole candidate pool,
+# including low-speed distance zones, so redundant information is dropped by the
+# same rule rather than by subjective selection.
+# When finding a pairwise with high correlation, it removes the variable
+# that has the higher mean correlation with all other pairs, in summary
+# it removes the most redundant variable in general
+collinearity <- remove_high_correlations(
+  sem_work[, dpi_inputs, drop = FALSE],
+  cutoff = correlation_cutoff
+)
+
+retained_after_collinearity <- collinearity$retained
+
+# Step 2: PCA with varimax rotation on the retained indicator set.
+# Components with eigenvalues > 1 are retained inside pca_scores_and_loadings().
+initial_pca <- pca_scores_and_loadings(sem_work[,
+  retained_after_collinearity,
+  drop = FALSE
+])
+
+# Step 3: convert PCA loadings to a long table so we can identify which
+# observed variables are meaningful indicators of each PCA-derived component.
+loading_long <- data.frame(
+  variable = rep(
+    rownames(initial_pca$loadings),
+    times = ncol(initial_pca$loadings)
+  ),
+  component = rep(
+    colnames(initial_pca$loadings),
+    each = nrow(initial_pca$loadings)
+  ),
+  loading = as.vector(initial_pca$loadings),
+  stringsAsFactors = FALSE
+)
+loading_long$abs_loading <- abs(loading_long$loading)
+loading_long$label <- label_var(loading_long$variable)
+loading_long <- loading_long[order(-loading_long$abs_loading), ]
+
+# Each observed variable can enter the SEM only once. If a variable has loadings
+# on multiple components, assign it to the component where it loads most strongly.
+loading_long_best <- loading_long[!duplicated(loading_long$variable), ]
+
+# Final observed indicators for PLS-SEM: variables whose strongest rotated PCA
+# loading is at least .65 in absolute value.
+selected_for_pls <- loading_long_best$variable[
+  loading_long_best$abs_loading >= loading_cutoff
+]
+
+selection_flow <- data.frame(
+  variable = dpi_inputs,
+  label = as.character(label_var(dpi_inputs)),
+  domain = vapply(
+    dpi_inputs,
+    function(var) {
+      if (var %in% iv_pressure) {
+        return("Pressure")
+      }
+      if (var %in% iv_defensive_actions) {
+        return("Defensive action")
+      }
+      if (var %in% iv_gps) {
+        return("Physical/GPS")
+      }
+      if (var %in% iv_tsa) {
+        return("Defensive spatial organization")
+      }
+      "Other"
+    },
+    character(1)
+  ),
+  collinearity_status = ifelse(
+    dpi_inputs %in% collinearity$removed,
+    "Removed before PLS-SEM: redundant at |r| > .90",
+    "Retained for PCA/PLS-SEM"
+  ),
+  loading_status = ifelse(
+    dpi_inputs %in% collinearity$removed,
+    "Not entered into PCA/PLS-SEM",
+    ifelse(
+      dpi_inputs %in% selected_for_pls,
+      "Used as PLS-SEM indicator",
+      "Removed after PCA: no loading >= .65"
+    )
+  ),
+  stringsAsFactors = FALSE
+)
+
+eigen_out <- data.frame(
+  component = paste0("PC", seq_along(initial_pca$eigenvalues)),
+  eigenvalue = initial_pca$eigenvalues,
+  variance_explained = initial_pca$eigenvalues / sum(initial_pca$eigenvalues),
+  cumulative_variance = cumsum(
+    initial_pca$eigenvalues / sum(initial_pca$eigenvalues)
+  ),
+  retained_eigen_gt_1 = initial_pca$eigenvalues > 1
+)
+
+selection_flow <- merge(
+  candidate_manifest[, setdiff(names(candidate_manifest), "domain")],
+  selection_flow,
+  by = "variable",
+  sort = FALSE
+)
+selection_flow <- selection_flow[match(dpi_inputs, selection_flow$variable), ]
+selection_flow$selected_for_pls <- selection_flow$variable %in%
+  selected_for_pls
+write_csv(selection_flow, "pls_sem_variable_selection_flow.csv")
+knitr::kable(
+  selection_flow[, c(
+    "variable",
+    "units",
+    "collinearity_status",
+    "loading_status",
+    "selected_for_pls"
+  )],
+  caption = "Candidate selection status"
+)
+write_csv(
+  data.frame(removed_due_to_collinearity = collinearity$removed),
+  "pls_sem_removed_collinear_variables.csv"
+)
+write_csv(
+  data.frame(retained_for_pls = selected_for_pls),
+  "pls_sem_retained_indicators.csv"
+)
+write_csv(loading_long, "pls_sem_pca_loading_long.csv")
+write_csv(eigen_out, "pls_sem_pca_eigenvalues.csv")
+
+display_table(selection_flow)
+display_table(eigen_out[eigen_out$retained_eigen_gt_1, ])
+```
+
+**Interpretation.** The common complete-case sample contained `r nrow(sem_work)`
+team-match observations. Of the `r length(dpi_inputs)` initial candidate
+indicators, `r length(collinearity$removed)` were removed as redundant at
+$|r| > .90$. PCA retained
+`r sum(eigen_out$retained_eigen_gt_1)` components with eigenvalues greater than
+1, jointly explaining
+`r sprintf("%.1f", 100 * sum(eigen_out$variance_explained[eigen_out$retained_eigen_gt_1]))`%
+of variance. After applying the absolute loading threshold of .65 and assigning
+each variable to its strongest component, `r length(selected_for_pls)` observed
+indicators remained for PLS-SEM. These empirical groups define the lower-order
+dimensions of the higher-order DPI; the criterion outcomes did not participate
+in this selection.
+
+### Correlation and PCA Diagnostics
+
+These figures intentionally mirror the non-PLS DPI analysis through the PCA
+stage. They let us audit whether the data structure, correlation screening, and
+dimension-finding step are unchanged before the workflow branches into PLS-SEM.
+
+#### Correlation Matrices
+
+```{r figure-correlation-matrices, include=FALSE}
+plot_correlation_heatmap(
+  sem_work,
+  dpi_inputs,
+  "Correlation matrix of candidate DPI variables",
+  "figure_6_dpi_candidate_correlation_matrix.png"
+)
+
+plot_correlation_heatmap(
+  sem_work,
+  iv_pressure,
+  "Correlation matrix of pressure variables",
+  "figure_7_pressure_correlation_matrix.png"
+)
+
+plot_correlation_heatmap(
+  sem_work,
+  iv_gps,
+  "Correlation matrix of GPS variables",
+  "figure_8_gps_correlation_matrix.png"
+)
+
+plot_correlation_heatmap(
+  sem_work,
+  iv_tsa,
+  "Correlation matrix of defensive spatial measures",
+  "figure_8b_gps_tsa_correlation_matrix.png"
+)
+```
+
+**Figure 1. Correlation matrix for all 23 initial candidates before redundancy screening.**
+
+```{r include-figure-6, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_6_dpi_candidate_correlation_matrix.png")
+```
+
+**Figure 2. Correlation matrix for team- and player-level pressure candidates.**
+
+```{r include-figure-7, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_7_pressure_correlation_matrix.png")
+```
+
+**Figure 3a. Correlation matrix for physical-output candidates.**
+
+```{r include-figure-8a, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_8_gps_correlation_matrix.png")
+```
+
+**Figure 3b. Correlation matrix for defensive spatial dimensions and rectangular area proxies.**
+
+```{r include-figure-8b, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_8b_gps_tsa_correlation_matrix.png")
+```
+
+#### PCA Diagnostic and Loading Graphs
+
+The scree plot shows the eigenvalue > 1 retention rule. The loading heatmap and
+component-specific loading bars show which observed variables define the
+first-order dimensions entered into the PLS-SEM model. Dashed lines mark the
+`|loading| >= .65` salient-loading threshold.
+
+```{r figure-pca-diagnostics, include=FALSE}
+plot_pca_scree(eigen_out)
+plot_pca_loading_heatmap(loading_long)
+plot_pca_loading_bars_by_component(loading_long)
+plot_pca_loading_compact(loading_long)
+```
+
+**Figure 4a. Scree plot for the DPI candidate-variable PCA.**
+
+```{r include-figure-3a, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_3a_pca_scree.png")
+```
+
+**Figure 4b. Heatmap of PCA loadings.**
+
+```{r include-figure-3b, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_3b_pca_loading_heatmap.png")
+```
+
+**Figure 4c. Component-specific PCA loading bar plots.**
+
+```{r include-figure-3c, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_3c_pca_loading_bars_by_component.png")
+```
+
+**Figure 4d. Compact plot of salient PCA loadings used to define the PLS-SEM dimensions.**
+
+```{r include-figure-3d, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_3_dpi_pca_loadings.png")
+```
+
+## PLS-SEM Model Specification and Estimation
+
+Following Oliva-Lozano et al. (2024), the PLS-SEM model is built from the PCA solution rather than from manually named dimensions. Each retained PCA component becomes a lower-order latent component. The indicators for that component are the variables with salient rotated PCA loadings (`|loading| >= .65`) on that component. The lower-order latent components are then used as predictors of a DPI composite target. This is the same conceptual structure as the reference paper figure: retained PCA indicators define latent components, and the latent
+components feed the final composite index.
+
+The R implementation below uses the Mixed Two-Step approach described in the
+reference paper. Stage 1 uses the repeated-indicator specification to estimate
+the lower-order components. Stage 2 uses those lower-order scores as the
+manifest indicators of DPI. Both path matrices and all measurement blocks are
+declared explicitly below so the model can be audited directly.
+
+Crucially, forced turnovers and ball-recovery time are not constructs in either
+PLS stage. They are held out until the mixed-effects criterion-validity
+analyses. This prevents the validation outcomes from changing the DPI weights
+or score.
+
+
+```{r pls-sem-data}
+sem_data <- sem_work
+
+# Keep only PCA loadings that are large enough to be treated as meaningful
+# indicators of a latent component. This is the first layer of the DPI model:
+# observed variables with |loading| >= .65 become indicators of components.
+selected_loading_rows <- loading_long_best[
+  loading_long_best$abs_loading >= loading_cutoff,
+]
+if (nrow(selected_loading_rows) < 2) {
+  stop(
+    "Too few PCA-salient indicators are available to estimate the PLS-SEM DPI."
+  )
+}
+
+# Preserve the PCA component order and create human-readable latent component
+# names for the PLS blocks. The number is determined by the retained PCA
+# latent components, one for each retained PCA component.
+component_keys <- colnames(initial_pca$loadings)
+component_keys <- component_keys[
+  component_keys %in% selected_loading_rows$component
+]
+latent_component_names <- paste0("LatentComponent", seq_along(component_keys))
+names(latent_component_names) <- component_keys
+
+# Build a bridge table between:
+# - the original variable name in the dataset,
+# - the PCA component where it loaded most strongly,
+# - the compact PLS indicator name (C1_1, C1_2, ...).
+#
+# Example interpretation:
+# C1_1, C1_2, and C1_3 are observed indicators feeding LatentComponent1.
+# LatentComponent1 then feeds the higher-order DPI construct.
+indicator_rows <- list()
+for (j in seq_along(component_keys)) {
+  component_key <- component_keys[j]
+  component_rows <- selected_loading_rows[
+    selected_loading_rows$component == component_key,
+  ]
+  component_rows <- component_rows[
+    order(match(component_rows$variable, dpi_inputs)),
+  ]
+  if (nrow(component_rows) == 0) {
+    next
+  }
+  for (k in seq_len(nrow(component_rows))) {
+    sem_indicator <- paste0("C", j, "_", k)
+    original_variable <- component_rows$variable[k]
+
+    # Create the compact SEM indicator column from the original observed
+    # variable. The values are unchanged; only the column name is simplified for
+    # the PLS-SEM diagram/formula.
+    sem_data[[sem_indicator]] <- sem_data[[original_variable]]
+    indicator_rows[[length(indicator_rows) + 1]] <- data.frame(
+      latent_component = latent_component_names[[component_key]],
+      pca_component = component_key,
+      indicator_order = k,
+      sem_indicator = sem_indicator,
+      compact_name = sem_indicator,
+      original_variable = original_variable,
+      label = as.character(label_var(original_variable)),
+      pca_loading = component_rows$loading[k],
+      abs_loading = component_rows$abs_loading[k],
+      stringsAsFactors = FALSE
+    )
+  }
+}
+
+indicator_map <- bind_rows_base(indicator_rows)
+if (nrow(indicator_map) == 0) {
+  stop("No PCA-derived indicators were mapped into the PLS-SEM model.")
+}
+
+component_summary <- bind_rows_base(lapply(unique(indicator_map$latent_component), function(component) {
+  d <- indicator_map[indicator_map$latent_component == component, ]
+  data.frame(component = component, retained_indicators = nrow(d),
+    indicators = paste(d$label, collapse = "; "), stringsAsFactors = FALSE)
+}))
+write_csv(component_summary, "component_definitions.csv")
+knitr::kable(component_summary, caption = "PCA-informed component definitions")
+write_csv(indicator_map, "pls_sem_indicator_map.csv")
+indicator_scaling <- indicator_map
+indicator_scaling$mean <- vapply(
+  indicator_scaling$sem_indicator,
+  function(var) {
+    mean(sem_data[[var]], na.rm = TRUE)
+  },
+  numeric(1)
+)
+indicator_scaling$sd <- vapply(
+  indicator_scaling$sem_indicator,
+  function(var) {
+    values <- sem_data[[var]][is.finite(sem_data[[var]])]
+    sqrt((length(values) - 1) / length(values)) * sd(values)
+  },
+  numeric(1)
+)
+write_csv(indicator_scaling, "pls_sem_indicator_scaling.csv")
+display_table(indicator_map)
+
+validation_target_map <- data.frame(
+  outcome = target_vars,
+  label = as.character(label_var(target_vars)),
+  stringsAsFactors = FALSE
+)
+write_csv(validation_target_map, "pls_sem_validation_target_map.csv")
+display_table(validation_target_map)
+
+write_csv(
+  data.frame(
+    setting = c(
+      "higher_order_approach",
+      "outer_mode",
+      "inner_weighting_scheme",
+      "validation_outcomes_in_pls_model",
+      "orientation_rule",
+      "bootstrap_resamples",
+      "pls_max_iterations",
+      "pls_tolerance",
+      "maximum_bootstrap_failure_rate"
+    ),
+    value = c(
+      "Mixed Two-Step",
+      "Mode B (formative)",
+      pls_inner_scheme,
+      "No",
+      "Positive net total-distance coefficient",
+      as.character(n_boot),
+      as.character(pls_max_iterations),
+      format(pls_tolerance, scientific = TRUE),
+      as.character(maximum_bootstrap_failure_rate)
+    ),
+    stringsAsFactors = FALSE
+  ),
+  "pls_sem_estimation_settings.csv"
+)
+```
+
+```{r estimate-pls-sem}
+# One Mode-B block is created for each PCA-derived lower-order component.
+lower_order_names <- unname(latent_component_names)
+lower_order_blocks <- lapply(lower_order_names, function(component_name) {
+  component_indicators <- as.character(indicator_map$sem_indicator[
+    indicator_map$latent_component == component_name
+  ])
+  if (length(component_indicators) == 0) {
+    stop("No PLS indicators were mapped for ", component_name, ".")
+  }
+  component_indicators
+})
+names(lower_order_blocks) <- lower_order_names
+
+# In plspm, rows are endogenous constructs and columns are predictors.
+# The same lower-order-component -> DPI graph is used in both stages.
+pls_construct_names <- c(lower_order_names, "DPI")
+pls_path_matrix <- matrix(
+  0,
+  nrow = length(pls_construct_names),
+  ncol = length(pls_construct_names),
+  dimnames = list(pls_construct_names, pls_construct_names)
+)
+pls_path_matrix["DPI", lower_order_names] <- 1
+
+# Stage 1 (repeated indicators): DPI receives every observed indicator used by
+# the lower-order blocks. No validation outcome enters the model.
+stage1_dpi_indicators <- unique(indicator_map$sem_indicator)
+stage1_blocks <- c(lower_order_blocks, list(DPI = stage1_dpi_indicators))
+stage1_model <- plspm::plspm(
+  Data = sem_data[, stage1_dpi_indicators, drop = FALSE],
+  path_matrix = pls_path_matrix,
+  blocks = stage1_blocks,
+  modes = rep("B", length(stage1_blocks)),
+  scheme = pls_inner_scheme,
+  scaled = TRUE,
+  tol = pls_tolerance,
+  maxiter = pls_max_iterations,
+  boot.val = FALSE
+)
+
+# Stage 2: the Stage-1 lower-order scores become the manifest indicators of
+# DPI. This explicit refit is the second half of the Mixed Two-Step approach.
+stage2_score_names <- paste0(lower_order_names, "_score")
+names(stage2_score_names) <- lower_order_names
+stage2_data <- sem_data[, stage1_dpi_indicators, drop = FALSE]
+stage2_scores <- as.data.frame(
+  stage1_model$scores[, lower_order_names, drop = FALSE]
+)
+names(stage2_scores) <- unname(stage2_score_names)
+stage2_data <- cbind(stage2_data, stage2_scores)
+stage2_blocks <- c(
+  lower_order_blocks,
+  list(DPI = unname(stage2_score_names))
+)
+pls_model <- plspm::plspm(
+  Data = stage2_data,
+  path_matrix = pls_path_matrix,
+  blocks = stage2_blocks,
+  modes = rep("B", length(stage2_blocks)),
+  scheme = pls_inner_scheme,
+  scaled = TRUE,
+  tol = pls_tolerance,
+  maxiter = pls_max_iterations,
+  boot.val = FALSE
+)
+
+capture.output(
+  {
+    cat("MIXED TWO-STEP STAGE 1\n")
+    print(summary(stage1_model))
+    cat("\nMIXED TWO-STEP STAGE 2\n")
+    print(summary(pls_model))
+  },
+  file = file.path(output_dir, "pls_sem_model_summary.txt")
+)
+
+all_outer_weights <- data.frame(
+  row = as.character(pls_model$outer_model$name),
+  column = as.character(pls_model$outer_model$block),
+  outer_weight = pls_model$outer_model$weight,
+  stringsAsFactors = FALSE
+)
+stage1_outer_weights <- data.frame(
+  row = as.character(stage1_model$outer_model$name),
+  column = as.character(stage1_model$outer_model$block),
+  outer_weight = stage1_model$outer_model$weight,
+  stringsAsFactors = FALSE
+)
+stage1_outer_loadings <- data.frame(
+  row = as.character(stage1_model$outer_model$name),
+  column = as.character(stage1_model$outer_model$block),
+  outer_loading = stage1_model$outer_model$loading,
+  stringsAsFactors = FALSE
+)
+all_outer_loadings <- data.frame(
+  row = as.character(pls_model$outer_model$name),
+  column = as.character(pls_model$outer_model$block),
+  outer_loading = pls_model$outer_model$loading,
+  stringsAsFactors = FALSE
+)
+path_coefficients <- data.frame(
+  row = lower_order_names,
+  column = "DPI",
+  path_coefficient = as.numeric(
+    pls_model$path_coefs["DPI", lower_order_names]
+  ),
+  stringsAsFactors = FALSE
+)
+
+# Save layer-1 weights from Stage 1. These weights create the lower-order
+# scores that are passed into Stage 2, so they are the correct coefficients for
+# the published reconstruction equations.
+lower_order_indicator_weights <- stage1_outer_weights[
+  stage1_outer_weights$row %in%
+    indicator_map$sem_indicator &
+    stage1_outer_weights$column %in% lower_order_names,
+]
+lower_order_indicator_weights$stage <- "indicator_to_latent_component"
+
+# Save layer-2 weights: lower-order latent components -> DPI.
+component_weights <- all_outer_weights[
+  all_outer_weights$row %in%
+    unname(stage2_score_names) &
+    all_outer_weights$column == "DPI",
+]
+component_weights$row <- names(stage2_score_names)[
+  match(component_weights$row, stage2_score_names)
+]
+component_weights$stage <- "latent_component_to_dpi"
+outer_weights <- bind_rows_base(list(
+  lower_order_indicator_weights,
+  component_weights
+))
+
+lower_order_indicator_loadings <- stage1_outer_loadings[
+  stage1_outer_loadings$row %in%
+    indicator_map$sem_indicator &
+    stage1_outer_loadings$column %in% lower_order_names,
+]
+lower_order_indicator_loadings$stage <- "indicator_to_latent_component"
+component_loadings <- all_outer_loadings[
+  all_outer_loadings$row %in%
+    unname(stage2_score_names) &
+    all_outer_loadings$column == "DPI",
+]
+component_loadings$row <- names(stage2_score_names)[
+  match(component_loadings$row, stage2_score_names)
+]
+component_loadings$stage <- "latent_component_to_dpi"
+outer_loadings <- bind_rows_base(list(
+  lower_order_indicator_loadings,
+  component_loadings
+))
+
+# Collect the Stage-2 model R-squared and the construct scores from both stages.
+if (
+  is.null(pls_model$inner_summary) ||
+    !"DPI" %in% rownames(pls_model$inner_summary)
+) {
+  r_squared <- data.frame(
+    construct = "DPI",
+    r_squared = NA_real_,
+    stringsAsFactors = FALSE
+  )
+} else {
+  r_squared <- data.frame(
+    construct = "DPI",
+    r_squared = as.numeric(pls_model$inner_summary["DPI", "R2"]),
+    stringsAsFactors = FALSE
+  )
+}
+
+model_scores <- as.data.frame(pls_model$scores)
+first_stage_scores <- as.data.frame(stage1_model$scores)
+missing_component_scores <- setdiff(
+  unname(latent_component_names),
+  names(first_stage_scores)
+)
+if (length(missing_component_scores) > 0) {
+  stop(
+    "The Mixed Two-Step PLS model did not return component scores for: ",
+    paste(missing_component_scores, collapse = ", ")
+  )
+}
+if (!"DPI" %in% names(model_scores)) {
+  stop(
+    "The Mixed Two-Step PLS model did not return the higher-order DPI score."
+  )
+}
+
+component_scores <- as.data.frame(first_stage_scores[,
+  unname(latent_component_names),
+  drop = FALSE
+])
+
+# plspm can return a construct score with the opposite algebraic sign from the
+# printed outer-weight vector. Align each Stage-1 weight vector to the actual
+# Stage-1 score before publishing the reconstruction equations. This changes
+# only an arbitrary sign convention; it does not change fitted scores.
+component_formula_sign <- setNames(
+  rep(1, length(lower_order_names)),
+  lower_order_names
+)
+for (component_name in lower_order_names) {
+  component_indicators <- indicator_map$sem_indicator[
+    indicator_map$latent_component == component_name
+  ]
+  component_indicator_rows <- match(
+    component_indicators,
+    indicator_scaling$sem_indicator
+  )
+  standardized_indicators <- sapply(
+    seq_along(component_indicators),
+    function(index) {
+      indicator_name <- component_indicators[index]
+      scaling_row <- component_indicator_rows[index]
+      (sem_data[[indicator_name]] - indicator_scaling$mean[scaling_row]) /
+        indicator_scaling$sd[scaling_row]
+    }
+  )
+  if (is.null(dim(standardized_indicators))) {
+    standardized_indicators <- matrix(standardized_indicators, ncol = 1)
+  }
+  component_weight_rows <- match(
+    paste(component_indicators, component_name, sep = "|"),
+    paste(
+      lower_order_indicator_weights$row,
+      lower_order_indicator_weights$column,
+      sep = "|"
+    )
+  )
+  reconstructed_component <- as.numeric(
+    standardized_indicators %*%
+      lower_order_indicator_weights$outer_weight[component_weight_rows]
+  )
+  score_correlation <- suppressWarnings(cor(
+    reconstructed_component,
+    component_scores[[component_name]]
+  ))
+  if (is.finite(score_correlation) && score_correlation < 0) {
+    component_formula_sign[component_name] <- -1
+  }
+}
+lower_order_indicator_weights$outer_weight <-
+  lower_order_indicator_weights$outer_weight *
+  component_formula_sign[lower_order_indicator_weights$column]
+lower_order_indicator_loadings$outer_loading <-
+  lower_order_indicator_loadings$outer_loading *
+  component_formula_sign[lower_order_indicator_loadings$column]
+write_csv(
+  data.frame(
+    latent_component = names(component_formula_sign),
+    formula_sign_multiplier = as.numeric(component_formula_sign),
+    stringsAsFactors = FALSE
+  ),
+  "pls_sem_component_formula_signs.csv"
+)
+
+# PLS construct signs are indeterminate. Use a prespecified observed-indicator
+# convention, not a validation target and not tournament membership: orient DPI
+# so the net coefficient of total distance is positive. This mirrors the
+# physical-performance direction used in the reference composite-index paper.
+distance_map_row <- indicator_map[
+  indicator_map$original_variable == "total_distance_m",
+]
+if (nrow(distance_map_row) != 1) {
+  stop("Exactly one total-distance indicator is required to orient DPI.")
+}
+distance_lower_weight <- lower_order_indicator_weights$outer_weight[
+  lower_order_indicator_weights$row == distance_map_row$sem_indicator &
+    lower_order_indicator_weights$column == distance_map_row$latent_component
+]
+distance_hoc_weight <- component_weights$outer_weight[
+  component_weights$row == distance_map_row$latent_component
+]
+if (length(distance_lower_weight) != 1 || length(distance_hoc_weight) != 1) {
+  stop("Could not identify the total-distance path used to orient DPI.")
+}
+orientation_multiplier <- if (distance_lower_weight * distance_hoc_weight < 0) {
+  -1
+} else {
+  1
+}
+
+# Apply the sign convention consistently to DPI, its outer weights/loadings,
+# and the lower-order-to-DPI path coefficients. Lower-order constructs retain
+# their fitted signs.
+component_weights$outer_weight <-
+  component_weights$outer_weight * orientation_multiplier
+component_loadings$outer_loading <-
+  component_loadings$outer_loading * orientation_multiplier
+path_coefficients$path_coefficient[
+  path_coefficients$column == "DPI"
+] <- path_coefficients$path_coefficient[
+  path_coefficients$column == "DPI"
+] *
+  orientation_multiplier
+outer_weights <- bind_rows_base(list(
+  lower_order_indicator_weights,
+  component_weights
+))
+outer_loadings <- bind_rows_base(list(
+  lower_order_indicator_loadings,
+  component_loadings
+))
+component_score_map <- data.frame(
+  latent_component = unname(latent_component_names),
+  component_score = unname(latent_component_names),
+  pca_component = names(latent_component_names),
+  stringsAsFactors = FALSE
+)
+component_score_scaling <- component_score_map
+component_score_scaling$mean <- vapply(
+  component_score_map$component_score,
+  function(var) {
+    mean(component_scores[[var]], na.rm = TRUE)
+  },
+  numeric(1)
+)
+component_score_scaling$sd <- vapply(
+  component_score_map$component_score,
+  function(var) {
+    values <- component_scores[[var]][is.finite(component_scores[[var]])]
+    sqrt((length(values) - 1) / length(values)) * sd(values)
+  },
+  numeric(1)
+)
+write_csv(component_score_scaling, "pls_sem_component_score_scaling.csv")
+
+write_csv(outer_weights, "pls_sem_outer_weights.csv")
+write_csv(outer_loadings, "pls_sem_outer_loadings.csv")
+write_csv(path_coefficients, "pls_sem_path_coefficients.csv")
+write_csv(r_squared, "pls_sem_r_squared.csv")
+
+# Make a formula-friendly table. It translates compact SEM names back to
+# readable variable labels, so the exported CSV can be used to reconstruct DPI:
+# observed indicators -> component scores -> DPI.
+formula_weights <- outer_weights
+formula_weights$source_label <- formula_weights$row
+indicator_idx <- match(formula_weights$row, indicator_map$sem_indicator)
+formula_weights$source_label[!is.na(indicator_idx)] <-
+  indicator_map$label[indicator_idx[!is.na(indicator_idx)]]
+component_idx <- match(formula_weights$row, indicator_map$latent_component)
+formula_weights$source_label[!is.na(component_idx)] <-
+  paste(
+    "PCA-derived",
+    indicator_map$latent_component[component_idx[!is.na(component_idx)]]
+  )
+formula_weights$formula_term <- paste0(
+  fmt(formula_weights$outer_weight, 4),
+  " * z(",
+  formula_weights$source_label,
+  ")"
+)
+write_csv(formula_weights, "pls_sem_dpi_formula_weights.csv")
+
+display_table(path_coefficients)
+display_table(r_squared)
+display_table(outer_weights)
+display_table(
+  formula_weights[, c(
+    "column",
+    "row",
+    "source_label",
+    "outer_weight",
+    "formula_term"
+  )],
+  Inf
+)
+```
+
+**Interpretation.** The first layer estimates
+`r length(latent_component_names)` PCA-derived lower-order composites from
+`r nrow(indicator_map)` retained observed indicators. The second layer combines
+those component scores into DPI. The largest absolute lower-order-to-DPI path
+was for
+`r path_coefficients$row[which.max(abs(path_coefficients$path_coefficient))]`
+($\beta$ =
+`r fmt(path_coefficients$path_coefficient[which.max(abs(path_coefficients$path_coefficient))], 3)`).
+The Stage-2 model accounted for
+`r sprintf("%.1f", 100 * r_squared$r_squared[r_squared$construct == "DPI"])`%
+of the DPI composite variance. This high $R^2$ is expected for a higher-order
+composite defined directly by its lower-order scores and should not be
+interpreted as criterion validity. Defensive success and both criterion
+outcomes were excluded from both PLS stages and were introduced only after DPI
+construction.
+
+### Reconstructing the DPI Formula
+
+The exact numerical weights are estimated from the rendered dataset and saved in
+`pls_sem_dpi_formula_weights.csv`. These equations explain how to recreate the
+composite index from those saved weights.
+
+1. Standardize each observed indicator:
+
+`z_i = (x_i - mean(x_i)) / sd_population(x_i)`.
+
+`plspm` uses the population standard deviation
+`sd_population = sd_sample * sqrt((n - 1) / n)`. The exact centers and scales
+used by this workflow are exported in the indicator- and component-scaling
+tables.
+
+2. Compute each first-order composite from its PLS outer weights:
+
+`Composite_k = sum(w_ik * z_i)`.
+
+3. Compute the higher-order DPI composite from the first-order construct
+scores:
+
+`DPI_raw = sum(W_k * Composite_k)`.
+
+4. Apply the prespecified sign convention: orient the score so the net
+coefficient from total distance to DPI is positive. This resolves the arbitrary
+sign of a PLS composite without using the validation outcomes or tournament
+labels.
+
+5. Rescale to the 0-10 metric:
+
+`DPI_0_10 = 10 * (DPI_oriented - min(DPI_oriented)) / (max(DPI_oriented) - min(DPI_oriented))`.
+
+The manuscript can also report the standardized-score version:
+
+`DPI_100 = 100 + 15 * z(DPI_oriented)`.
+
+### Bootstrap Inference
+
+```{r pls-sem-bootstrap}
+if (run_bootstrap) {
+  # Refit BOTH Mixed Two-Step stages in every resample. Complete matches are
+  # sampled within tournament so the two team rows from a match stay together.
+  stage1_reference_scores <- as.data.frame(
+    stage1_model$scores[, lower_order_names, drop = FALSE]
+  )
+  stage2_reference_scores <- as.data.frame(
+    pls_model$scores[, lower_order_names, drop = FALSE]
+  )
+  oriented_dpi_reference <-
+    as.numeric(pls_model$scores[, "DPI"]) * orientation_multiplier
+
+  # Use the sign-aligned Stage-1 formula weights as the original estimates.
+  # plspm may print an outer-weight vector opposite to its returned score, so
+  # raw outer_model weights are not a reliable orientation reference.
+  original_stage1_outer <- data.frame(
+    name = lower_order_indicator_weights$row,
+    block = lower_order_indicator_weights$column,
+    weight = lower_order_indicator_weights$outer_weight,
+    stringsAsFactors = FALSE
+  )
+  original_parameters <- c(
+    setNames(
+      original_stage1_outer$weight,
+      paste0(
+        "stage1_weight:",
+        original_stage1_outer$name,
+        "->",
+        original_stage1_outer$block
+      )
+    ),
+    setNames(
+      component_weights$outer_weight,
+      paste0("dpi_weight:", component_weights$row, "->DPI")
+    ),
+    setNames(
+      path_coefficients$path_coefficient,
+      paste0("path:", path_coefficients$row, "->DPI")
+    )
+  )
+
+  fit_bootstrap_mixed_two_step <- function(row_indices) {
+    sampled_indicators <- sem_data[
+      row_indices,
+      stage1_dpi_indicators,
+      drop = FALSE
+    ]
+    rownames(sampled_indicators) <- NULL
+
+    sampled_stage1 <- NULL
+    invisible(capture.output(
+      sampled_stage1 <- suppressMessages(plspm::plspm(
+        Data = sampled_indicators,
+        path_matrix = pls_path_matrix,
+        blocks = stage1_blocks,
+        modes = rep("B", length(stage1_blocks)),
+        scheme = pls_inner_scheme,
+        scaled = TRUE,
+        tol = pls_tolerance,
+        maxiter = pls_max_iterations,
+        boot.val = FALSE
+      )),
+      type = "output"
+    ))
+    sampled_stage1_scores <- as.data.frame(
+      sampled_stage1$scores[, lower_order_names, drop = FALSE]
+    )
+
+    # First align each printed weight vector to the score returned by its own
+    # bootstrap fit. This is distinct from aligning the resampled score to the
+    # original-sample score below. Omitting this step creates artificial sign
+    # switching because plspm can print weights opposite to its score.
+    sampled_population_sd <- sqrt(
+      (nrow(sampled_indicators) - 1) / nrow(sampled_indicators)
+    ) *
+      vapply(sampled_indicators, sd, numeric(1))
+    sampled_standardized_indicators <- scale(
+      sampled_indicators,
+      center = TRUE,
+      scale = sampled_population_sd
+    )
+    sampled_stage1_outer <- sampled_stage1$outer_model[
+      sampled_stage1$outer_model$block != "DPI",
+    ]
+    sampled_weight_to_score_sign <- vapply(
+      lower_order_names,
+      function(component_name) {
+        component_outer <- sampled_stage1_outer[
+          sampled_stage1_outer$block == component_name,
+        ]
+        reconstructed_score <- as.numeric(
+          sampled_standardized_indicators[,
+            component_outer$name,
+            drop = FALSE
+          ] %*%
+            component_outer$weight
+        )
+        score_r <- suppressWarnings(cor(
+          reconstructed_score,
+          sampled_stage1_scores[[component_name]]
+        ))
+        if (is.finite(score_r) && score_r < 0) -1 else 1
+      },
+      numeric(1)
+    )
+
+    # PLS signs are arbitrary. Align each resampled component with the
+    # corresponding score in the original observations before Stage 2.
+    stage1_sign <- vapply(
+      lower_order_names,
+      function(component_name) {
+        score_r <- suppressWarnings(cor(
+          sampled_stage1_scores[[component_name]],
+          stage1_reference_scores[row_indices, component_name]
+        ))
+        if (is.finite(score_r) && score_r < 0) -1 else 1
+      },
+      numeric(1)
+    )
+    sampled_stage1_scores <- sweep(
+      sampled_stage1_scores,
+      2,
+      stage1_sign,
+      "*"
+    )
+    names(sampled_stage1_scores) <- unname(stage2_score_names)
+
+    sampled_stage2_data <- cbind(
+      sampled_indicators,
+      sampled_stage1_scores
+    )
+    sampled_stage2 <- NULL
+    invisible(capture.output(
+      sampled_stage2 <- suppressMessages(plspm::plspm(
+        Data = sampled_stage2_data,
+        path_matrix = pls_path_matrix,
+        blocks = stage2_blocks,
+        modes = rep("B", length(stage2_blocks)),
+        scheme = pls_inner_scheme,
+        scaled = TRUE,
+        tol = pls_tolerance,
+        maxiter = pls_max_iterations,
+        boot.val = FALSE
+      )),
+      type = "output"
+    ))
+
+    stage2_sign <- vapply(
+      lower_order_names,
+      function(component_name) {
+        score_r <- suppressWarnings(cor(
+          sampled_stage2$scores[, component_name],
+          stage2_reference_scores[row_indices, component_name]
+        ))
+        if (is.finite(score_r) && score_r < 0) -1 else 1
+      },
+      numeric(1)
+    )
+    dpi_r <- suppressWarnings(cor(
+      sampled_stage2$scores[, "DPI"],
+      oriented_dpi_reference[row_indices]
+    ))
+    dpi_sign <- if (is.finite(dpi_r) && dpi_r < 0) -1 else 1
+
+    sampled_dpi_outer <- sampled_stage2$outer_model[
+      sampled_stage2$outer_model$block == "DPI",
+    ]
+    sampled_dpi_components <- names(stage2_score_names)[
+      match(sampled_dpi_outer$name, stage2_score_names)
+    ]
+    sampled_dpi_indicator_data <- sampled_stage2_data[,
+      sampled_dpi_outer$name,
+      drop = FALSE
+    ]
+    sampled_dpi_population_sd <- sqrt(
+      (nrow(sampled_dpi_indicator_data) - 1) /
+        nrow(sampled_dpi_indicator_data)
+    ) *
+      vapply(sampled_dpi_indicator_data, sd, numeric(1))
+    sampled_standardized_dpi_indicators <- scale(
+      sampled_dpi_indicator_data,
+      center = TRUE,
+      scale = sampled_dpi_population_sd
+    )
+    reconstructed_dpi_score <- as.numeric(
+      sampled_standardized_dpi_indicators %*% sampled_dpi_outer$weight
+    )
+    dpi_weight_to_score_r <- suppressWarnings(cor(
+      reconstructed_dpi_score,
+      sampled_stage2$scores[, "DPI"]
+    ))
+    dpi_weight_to_score_sign <- if (
+      is.finite(dpi_weight_to_score_r) && dpi_weight_to_score_r < 0
+    ) {
+      -1
+    } else {
+      1
+    }
+
+    estimates <- c(
+      setNames(
+        sampled_stage1_outer$weight *
+          sampled_weight_to_score_sign[sampled_stage1_outer$block] *
+          stage1_sign[sampled_stage1_outer$block],
+        paste0(
+          "stage1_weight:",
+          sampled_stage1_outer$name,
+          "->",
+          sampled_stage1_outer$block
+        )
+      ),
+      setNames(
+        sampled_dpi_outer$weight * dpi_weight_to_score_sign * dpi_sign,
+        paste0("dpi_weight:", sampled_dpi_components, "->DPI")
+      ),
+      setNames(
+        as.numeric(
+          sampled_stage2$path_coefs["DPI", lower_order_names]
+        ) *
+          stage2_sign *
+          dpi_sign,
+        paste0("path:", lower_order_names, "->DPI")
+      )
+    )
+    estimates[names(original_parameters)]
+  }
+
+  match_clusters <- split(
+    seq_len(nrow(sem_data)),
+    sem_data$tournament_match_id
+  )
+  cluster_level <- vapply(
+    match_clusters,
+    function(rows) as.character(sem_data$level_raw[rows[1]]),
+    character(1)
+  )
+  cluster_names_by_tournament <- split(names(match_clusters), cluster_level)
+
+  set.seed(20260718)
+  bootstrap_estimates <- list()
+  bootstrap_errors <- character()
+  bootstrap_attempt <- 0L
+  maximum_bootstrap_attempts <- ceiling(1.5 * n_boot)
+  while (
+    length(bootstrap_estimates) < n_boot &&
+      bootstrap_attempt < maximum_bootstrap_attempts
+  ) {
+    bootstrap_attempt <- bootstrap_attempt + 1L
+    sampled_cluster_names <- unlist(
+      lapply(
+        cluster_names_by_tournament,
+        function(cluster_names) {
+          sample(cluster_names, length(cluster_names), replace = TRUE)
+        }
+      ),
+      use.names = FALSE
+    )
+    sampled_rows <- unlist(
+      match_clusters[sampled_cluster_names],
+      use.names = FALSE
+    )
+    bootstrap_fit <- tryCatch(
+      fit_bootstrap_mixed_two_step(sampled_rows),
+      error = function(error) {
+        error_message <- conditionMessage(error)
+        if (!nzchar(error_message)) {
+          error_message <- "PLS iterative process did not converge"
+        }
+        bootstrap_errors <<- c(bootstrap_errors, error_message)
+        NULL
+      }
+    )
+    if (!is.null(bootstrap_fit)) {
+      bootstrap_estimates[[length(bootstrap_estimates) + 1L]] <- bootstrap_fit
+    }
+  }
+  if (length(bootstrap_estimates) < n_boot) {
+    failure_examples <- unique(bootstrap_errors[nzchar(bootstrap_errors)])
+    stop(
+      "Could not obtain all requested successful PLS bootstrap fits within ",
+      maximum_bootstrap_attempts,
+      " attempts. ",
+      "Example error(s): ",
+      paste(utils::head(failure_examples, 3), collapse = " | ")
+    )
+  }
+  bootstrap_failure_table <- if (length(bootstrap_errors) == 0) {
+    data.frame(error = "None", failed_attempts = 0L)
+  } else {
+    as.data.frame(table(bootstrap_errors), stringsAsFactors = FALSE)
+  }
+  names(bootstrap_failure_table) <- c("error", "failed_attempts")
+  bootstrap_failed_attempts <- length(bootstrap_errors)
+  bootstrap_failure_rate <- bootstrap_failed_attempts / bootstrap_attempt
+  bootstrap_failure_table$requested_successful_resamples <- n_boot
+  bootstrap_failure_table$total_attempts <- bootstrap_attempt
+  bootstrap_failure_table$total_failed_attempts <- bootstrap_failed_attempts
+  bootstrap_failure_table$failure_rate <- bootstrap_failure_rate
+  bootstrap_failure_table$pls_max_iterations <- pls_max_iterations
+  bootstrap_failure_table$pls_tolerance <- pls_tolerance
+  write_csv(
+    bootstrap_failure_table,
+    "pls_sem_bootstrap_fit_audit.csv"
+  )
+  if (bootstrap_failure_rate > maximum_bootstrap_failure_rate) {
+    stop(
+      sprintf(
+        paste0(
+          "PLS bootstrap non-convergence rate was %.1f%% (%d of %d attempts), ",
+          "above the prespecified 5%% limit. Inspect ",
+          "pls_sem_bootstrap_fit_audit.csv before interpreting inference."
+        ),
+        100 * bootstrap_failure_rate,
+        bootstrap_failed_attempts,
+        bootstrap_attempt
+      )
+    )
+  }
+  bootstrap_matrix <- do.call(rbind, bootstrap_estimates)
+  bootstrap_results <- data.frame(
+    parameter = names(original_parameters),
+    estimate = as.numeric(original_parameters),
+    bootstrap_se = apply(bootstrap_matrix, 2, sd, na.rm = TRUE),
+    ci_95_low = apply(
+      bootstrap_matrix,
+      2,
+      quantile,
+      probs = 0.025,
+      na.rm = TRUE
+    ),
+    ci_95_high = apply(
+      bootstrap_matrix,
+      2,
+      quantile,
+      probs = 0.975,
+      na.rm = TRUE
+    ),
+    p_value = vapply(
+      seq_along(original_parameters),
+      function(index) {
+        values <- bootstrap_matrix[, index]
+        2 *
+          min(
+            (sum(values <= 0, na.rm = TRUE) + 1) / (sum(is.finite(values)) + 1),
+            (sum(values >= 0, na.rm = TRUE) + 1) / (sum(is.finite(values)) + 1)
+          )
+      },
+      numeric(1)
+    ),
+    stringsAsFactors = FALSE
+  )
+  single_indicator_components <- names(lower_order_blocks)[
+    lengths(lower_order_blocks) == 1
+  ]
+  fixed_stage1_parameters <- paste0(
+    "stage1_weight:",
+    unlist(lower_order_blocks[single_indicator_components], use.names = FALSE),
+    "->",
+    single_indicator_components
+  )
+  fixed_stage1_rows <- bootstrap_results$parameter %in%
+    fixed_stage1_parameters
+  bootstrap_results$inference_status <- ifelse(
+    fixed_stage1_rows,
+    "fixed single-indicator weight; no inferential test",
+    "estimated parameter"
+  )
+  bootstrap_results$p_value[fixed_stage1_rows] <- NA_real_
+  bootstrap_results$p_fdr <- p.adjust(
+    bootstrap_results$p_value,
+    method = "BH"
+  )
+  bootstrap_results$successful_resamples <- nrow(bootstrap_matrix)
+  write_csv(bootstrap_results, "pls_sem_bootstrap_results.csv")
+  boot_model <- bootstrap_results
+  capture.output(
+    print(bootstrap_results, row.names = FALSE),
+    file = file.path(output_dir, "pls_sem_bootstrap_summary.txt")
+  )
+} else {
+  boot_model <- NULL
+  write_csv(
+    data.frame(
+      note = "Bootstrap skipped: no resampling audit was produced.",
+      stringsAsFactors = FALSE
+    ),
+    "pls_sem_bootstrap_fit_audit.csv"
+  )
+  write_csv(
+    data.frame(
+      note = "Bootstrap skipped: set DPI_EXTENDED23_RUN_BOOTSTRAP=true to run inference.",
+      stringsAsFactors = FALSE
+    ),
+    "pls_sem_bootstrap_results.csv"
+  )
+  writeLines(
+    "Bootstrap was skipped because run_bootstrap was FALSE.",
+    file.path(output_dir, "pls_sem_bootstrap_summary.txt")
+  )
+}
+```
+
+**Interpretation.** Each bootstrap resample preserves complete matches within each
+tournament and refits both PLS stages. The saved table reports the relevant
+weights and paths with bootstrap standard errors, percentile 95% confidence
+intervals, two-sided empirical *p* values, and BH-adjusted *p* values.
+The two single-indicator Stage-1 weights are fixed at 1 for score scaling; they
+are labeled as fixed and excluded from inferential testing and BH adjustment.
+`r if (run_bootstrap) paste0(
+  "The final run retained ", nrow(bootstrap_matrix),
+  " successful fits from ", bootstrap_attempt, " attempts (failure rate ",
+  sprintf("%.2f", 100 * bootstrap_failure_rate), "%). ",
+  sum(bootstrap_results$p_fdr < alpha, na.rm = TRUE), " of ",
+  nrow(bootstrap_results),
+  " reported weights or paths remained significant after FDR correction."
+) else "Bootstrap inference was disabled for this test render."`
+
+### DPI Scoring and Reproducibility
+
+```{r export-dpi-score}
+# Pull the layer-2 weights in the same order as the latent component columns.
+# This is used only as an audit calculation to confirm the DPI score can be
+# rebuilt from the retained component scores and their DPI weights.
+component_hoc_weights <- component_weights[
+  match(unname(latent_component_names), component_weights$row),
+]
+if (any(is.na(component_hoc_weights$outer_weight))) {
+  stop(
+    "The Mixed Two-Step PLS model did not return one DPI weight for each PCA-derived component."
+  )
+}
+# Stage 2 standardizes the Stage-1 score columns before applying the Mode-B
+# weights. Reproduce that operation explicitly for the formula audit.
+stage2_component_matrix <- as.matrix(stage2_data[,
+  unname(stage2_score_names),
+  drop = FALSE
+])
+stage2_population_sd <- sqrt(
+  (nrow(stage2_component_matrix) - 1) / nrow(stage2_component_matrix)
+) *
+  apply(stage2_component_matrix, 2, sd)
+stage2_component_matrix <- scale(
+  stage2_component_matrix,
+  center = TRUE,
+  scale = stage2_population_sd
+)
+dpi_score_from_weights <- as.numeric(
+  stage2_component_matrix %*% component_hoc_weights$outer_weight
+)
+
+dpi_score <- as.numeric(model_scores$DPI) * orientation_multiplier
+
+# Rebuild every Stage-1 component directly from the standardized observed
+# indicators and the sign-aligned Stage-1 weights. This verifies the exact
+# equations published below, not merely the final Stage-2 equation.
+component_formula_audit <- data.frame(
+  latent_component = lower_order_names,
+  maximum_absolute_error = NA_real_,
+  correlation = NA_real_,
+  stringsAsFactors = FALSE
+)
+for (component_name in lower_order_names) {
+  component_rows <- formula_weights[
+    formula_weights$column == component_name,
+  ]
+  indicator_rows <- match(component_rows$row, indicator_scaling$sem_indicator)
+  standardized_matrix <- sapply(
+    seq_len(nrow(component_rows)),
+    function(index) {
+      indicator_name <- component_rows$row[index]
+      scaling_row <- indicator_rows[index]
+      (sem_data[[indicator_name]] - indicator_scaling$mean[scaling_row]) /
+        indicator_scaling$sd[scaling_row]
+    }
+  )
+  if (is.null(dim(standardized_matrix))) {
+    standardized_matrix <- matrix(standardized_matrix, ncol = 1)
+  }
+  rebuilt_component <- as.numeric(
+    standardized_matrix %*% component_rows$outer_weight
+  )
+  reference_component <- component_scores[[component_name]]
+  component_formula_audit$maximum_absolute_error[
+    component_formula_audit$latent_component == component_name
+  ] <- max(abs(rebuilt_component - reference_component), na.rm = TRUE)
+  component_formula_audit$correlation[
+    component_formula_audit$latent_component == component_name
+  ] <- cor(rebuilt_component, reference_component)
+}
+if (any(component_formula_audit$maximum_absolute_error > 1e-8)) {
+  stop(
+    "A published Stage-1 reconstruction equation did not reproduce its component score."
+  )
+}
+write_csv(component_formula_audit, "pls_sem_component_formula_audit.csv")
+
+# Save both:
+# - DPI: the higher-order construct score estimated in Stage 2.
+# - DPIRebuiltFromWeights: an audit score reconstructed from component scores.
+construct_scores <- cbind(
+  component_scores,
+  DPI = dpi_score,
+  DPIRebuiltFromWeights = dpi_score_from_weights
+)
+write_csv(
+  cbind(
+    sem_data[, c(
+      "level",
+      "level_raw",
+      "match_number",
+      "team",
+      "game",
+      "match_id",
+      "team_unit",
+      "tournament_match_id",
+      "fifa_match_id",
+      "fifa_result_type",
+      "match_status",
+      "went_to_extra_time",
+      "match_duration_minutes"
+    )],
+    construct_scores
+  ),
+  "pls_sem_construct_scores.csv"
+)
+
+# Export two user-facing versions:
+# - dpi_pls_10: min-max scaled from 0 to 10.
+# - dpi_pls_100: standardized score with mean 100 and SD 15.
+sem_data$dpi_pls_raw <- as.numeric(dpi_score)
+sem_data$dpi_pls_10 <- 10 *
+  (sem_data$dpi_pls_raw - min(sem_data$dpi_pls_raw, na.rm = TRUE)) /
+  (max(sem_data$dpi_pls_raw, na.rm = TRUE) -
+    min(sem_data$dpi_pls_raw, na.rm = TRUE))
+sem_data$dpi_pls_100 <- 100 + 15 * zscore(sem_data$dpi_pls_raw)
+
+dpi_raw_minimum <- min(sem_data$dpi_pls_raw, na.rm = TRUE)
+dpi_raw_maximum <- max(sem_data$dpi_pls_raw, na.rm = TRUE)
+dpi_raw_range <- dpi_raw_maximum - dpi_raw_minimum
+write_csv(
+  data.frame(
+    raw_minimum = dpi_raw_minimum,
+    raw_maximum = dpi_raw_maximum,
+    raw_range = dpi_raw_range,
+    stringsAsFactors = FALSE
+  ),
+  "pls_sem_dpi_score_scaling.csv"
+)
+
+format_weighted_equation <- function(weights, terms) {
+  pieces <- vapply(
+    seq_along(weights),
+    function(index) {
+      prefix <- if (index == 1) {
+        if (weights[index] < 0) "-" else ""
+      } else if (weights[index] < 0) {
+        " - "
+      } else {
+        " + "
+      }
+      paste0(prefix, fmt(abs(weights[index]), 4), " * z(", terms[index], ")")
+    },
+    character(1)
+  )
+  paste0(pieces, collapse = "")
+}
+
+equation_lines <- c(
+  "# DPI reconstruction equations",
+  "",
+  "All z scores use the centers and population SDs in pls_sem_indicator_scaling.csv.",
+  ""
+)
+for (component_index in seq_along(lower_order_names)) {
+  component_name <- lower_order_names[component_index]
+  component_rows <- formula_weights[
+    formula_weights$column == component_name,
+  ]
+  equation_lines <- c(
+    equation_lines,
+    paste0(
+      "C",
+      component_index,
+      " = ",
+      format_weighted_equation(
+        component_rows$outer_weight,
+        component_rows$source_label
+      )
+    ),
+    ""
+  )
+}
+equation_lines <- c(
+  equation_lines,
+  paste0(
+    "DPI_raw = ",
+    format_weighted_equation(
+      component_hoc_weights$outer_weight,
+      paste0("C", seq_along(lower_order_names))
+    )
+  ),
+  "",
+  paste0(
+    "DPI_0_10 = 10 * (DPI_raw - (",
+    fmt(dpi_raw_minimum, 6),
+    ")) / ",
+    fmt(dpi_raw_range, 6)
+  ),
+  ""
+)
+writeLines(
+  equation_lines,
+  file.path(output_dir, "pls_sem_dpi_reconstruction_equations.md")
+)
+
+pls_scores_out <- sem_data[, c(
+  "level",
+  "level_raw",
+  "match_number",
+  "team",
+  "game",
+  "match_id",
+  "team_unit",
+  "tournament_match_id",
+  "stage_label",
+  "fifa_match_id",
+  "fifa_result_type",
+  "match_status",
+  "went_to_extra_time",
+  "match_duration_minutes",
+  "dpi_pls_raw",
+  "dpi_pls_10",
+  "dpi_pls_100",
+  "def_success",
+  target_vars,
+  dpi_inputs
+)]
+
+write_csv(pls_scores_out, "pls_sem_dpi_scores_by_team_match.csv")
+display_table(
+  pls_scores_out[, c(
+    "level",
+    "match_number",
+    "team",
+    "dpi_pls_10",
+    "def_success"
+  )],
+  12
+)
+```
+
+### Reproducible DPI Equations
+
+The equations below use the fitted Stage-1 outer weights to construct each
+lower-order score and the fitted Stage-2 outer weights to construct DPI. The
+component-to-DPI path coefficients shown in the PLS diagram are inferential
+model coefficients; they are not substituted for the Stage-2 scoring weights.
+
+```{r display-dpi-equations, echo=FALSE, results='asis'}
+cat("```text\n")
+cat(paste(equation_lines, collapse = "\n"))
+cat("\n```\n")
+```
+
+**Interpretation.** The arbitrary PLS sign is resolved using the prespecified
+positive total-distance convention before 0-10 scaling. No defensive target or
+tournament label determines the score direction. Whether higher DPI represents
+better criterion performance is tested below rather than assumed.
+
+## Criterion and Known-Groups Validation
+
+PLS-SEM is used to estimate the DPI construct score. The score is then tested
+with mixed-effects models because the observations are not independent: teams
+appear repeatedly and each match contributes two team observations.
+
+### Tournament Differences
+
+```{r mixed-model-tournament}
+level_complete <- sem_data[
+  complete.cases(sem_data[, c(
+    "dpi_pls_10",
+    "level",
+    "team_unit",
+    "tournament_match_id"
+  )]),
+]
+
+write_csv(
+  data.frame(
+    setting = c(
+      "random_effects",
+      "estimation",
+      "fixed_effect_df",
+      "tournament_anova",
+      "optimizer",
+      "maximum_function_evaluations"
+    ),
+    value = c(
+      "(1 | team_unit) + (1 | tournament_match_id)",
+      "REML",
+      "Satterthwaite",
+      "Type I sequential F test",
+      "bobyqa",
+      "200000"
+    ),
+    stringsAsFactors = FALSE
+  ),
+  "mixed_model_estimation_settings.csv"
+)
+primary_fit <- fit_lme_model(dpi_pls_10 ~ level, data = level_complete)
+primary_anova <- anova(primary_fit, type = "I", ddf = "Satterthwaite")
+level_anova <- primary_anova["level", ]
+partial_eta_sq <- (level_anova[["F value"]] * level_anova[["NumDF"]]) /
+  (level_anova[["F value"]] * level_anova[["NumDF"]] + level_anova[["DenDF"]])
+
+omnibus <- data.frame(
+  test = "Linear mixed-effects fixed tournament effect for PLS-SEM DPI",
+  f_value = level_anova[["F value"]],
+  num_df = level_anova[["NumDF"]],
+  den_df = level_anova[["DenDF"]],
+  p_value = level_anova[["Pr(>F)"]],
+  partial_eta_sq = partial_eta_sq,
+  n = nrow(level_complete),
+  lme_variance_components(primary_fit),
+  stringsAsFactors = FALSE
+)
+
+contrast_matrix <- rbind(
+  `FWC 2022 vs U17` = c(
+    `(Intercept)` = 0,
+    `levelFWC 2022` = 1,
+    `levelFWC 2026` = 0
+  ),
+  `FWC 2026 vs U17` = c(
+    `(Intercept)` = 0,
+    `levelFWC 2022` = 0,
+    `levelFWC 2026` = 1
+  ),
+  `FWC 2022 vs FWC 2026` = c(
+    `(Intercept)` = 0,
+    `levelFWC 2022` = 1,
+    `levelFWC 2026` = -1
+  )
+)
+
+pairwise <- do.call(
+  rbind,
+  lapply(seq_len(nrow(contrast_matrix)), function(i) {
+    lme_contrast(
+      primary_fit,
+      contrast_matrix[i, ],
+      rownames(contrast_matrix)[i]
+    )
+  })
+)
+pairwise$cohens_d <- c(
+  cohens_d_by_level(level_complete, "FWC 2022", "U17"),
+  cohens_d_by_level(level_complete, "FWC 2026", "U17"),
+  cohens_d_by_level(level_complete, "FWC 2022", "FWC 2026")
+)
+pairwise$p_fdr <- p.adjust(pairwise$p_value, method = "BH")
+significant_pairwise <- pairwise[pairwise$p_fdr < alpha, ]
+
+descriptives <- data.frame(
+  level = levels(sem_data$level),
+  team_matches = as.integer(table(sem_data$level)),
+  dpi_pls_mean = tapply(
+    sem_data$dpi_pls_10,
+    sem_data$level,
+    mean,
+    na.rm = TRUE
+  ),
+  dpi_pls_sd = tapply(sem_data$dpi_pls_10, sem_data$level, sd, na.rm = TRUE),
+  forced_turnovers_mean = tapply(
+    sem_data$forced_turnovers,
+    sem_data$level,
+    mean,
+    na.rm = TRUE
+  ),
+  ball_recovery_time_mean = tapply(
+    sem_data$ball_recovery_time,
+    sem_data$level,
+    mean,
+    na.rm = TRUE
+  )
+)
+
+write_csv(descriptives, "pls_sem_dpi_descriptive_by_tournament.csv")
+write_csv(omnibus, "pls_sem_dpi_mixed_model_omnibus.csv")
+write_csv(pairwise, "pls_sem_dpi_mixed_model_pairwise.csv")
+
+display_table(descriptives)
+display_table(omnibus)
+display_table(pairwise)
+```
+
+Result: tournament was
+`r if (omnibus$p_value < alpha) "significantly" else "not significantly"`
+associated with DPI, $F$(`r omnibus$num_df`, `r fmt(omnibus$den_df, 0)`) =
+`r fmt(omnibus$f_value, 2)`, *p* `r fmt_p(omnibus$p_value)`, partial
+$\eta^2$ = `r fmt(omnibus$partial_eta_sq, 3)`. After BH correction,
+`r nrow(significant_pairwise)` of the three pairwise tournament contrasts were
+significant. Positive contrast estimates indicate higher DPI in the first
+named tournament; complete estimates, 95% confidence intervals, Cohen's *d*,
+and adjusted *p* values are shown above.
+
+### Criterion-Outcome Validation
+
+```{r mixed-model-validation}
+target_corr <- bind_rows_base(lapply(target_vars, function(target) {
+  work <- sem_data[complete.cases(sem_data[, c("dpi_pls_10", target)]), ]
+  out <- fisher_correlation(work$dpi_pls_10, work[[target]])
+  row <- data.frame(
+    target = target,
+    label_text = as.character(label_var(target)),
+    out,
+    stringsAsFactors = FALSE
+  )
+  names(row)[names(row) == "label_text"] <- "label"
+  row
+}))
+target_corr$p_fdr <- p.adjust(target_corr$p_value, method = "BH")
+
+target_mixed <- bind_rows_base(lapply(target_vars, function(target) {
+  work <- sem_data[
+    complete.cases(sem_data[, c(
+      target,
+      "dpi_pls_10",
+      "level",
+      "team_unit",
+      "tournament_match_id"
+    )]),
+  ]
+  work$dpi_pls_z <- zscore(work$dpi_pls_10)
+  fit <- fit_lme_model(
+    as.formula(paste(target, "~ level + dpi_pls_z")),
+    data = work
+  )
+  term <- lme_term_row(fit, "dpi_pls_z", nrow(work), "PLS-SEM DPI (z)")
+  vc <- lme_variance_components(fit)
+  row <- data.frame(
+    target = target,
+    label_text = as.character(label_var(target)),
+    n = nrow(work),
+    estimate_target_per_1sd_dpi = term$estimate,
+    std_error = term$std_error,
+    df = term$df,
+    t = term$t,
+    p_value = term$p_value,
+    ci_low = term$ci_low,
+    ci_high = term$ci_high,
+    standardized_beta = term$estimate / sd(work[[target]], na.rm = TRUE),
+    vc,
+    stringsAsFactors = FALSE
+  )
+  names(row)[names(row) == "label_text"] <- "label"
+  row
+}))
+target_mixed$p_fdr <- p.adjust(target_mixed$p_value, method = "BH")
+significant_target_models <- target_mixed[target_mixed$p_fdr < alpha, ]
+
+write_csv(target_corr, "pls_sem_dpi_target_correlations.csv")
+write_csv(target_mixed, "pls_sem_dpi_target_mixed_models.csv")
+
+display_table(target_corr)
+display_table(target_mixed)
+criterion_direction <- target_mixed
+criterion_direction$expected_direction <- ifelse(criterion_direction$target == "forced_turnovers", "Positive", "Negative")
+criterion_direction$expected_direction_met <- ifelse(criterion_direction$target == "forced_turnovers",
+  criterion_direction$estimate_target_per_1sd_dpi > 0, criterion_direction$estimate_target_per_1sd_dpi < 0)
+criterion_direction$interpretation <- ifelse(criterion_direction$p_fdr >= alpha, "No adjusted association",
+  ifelse(criterion_direction$expected_direction_met, "Association in hypothesized direction",
+    "Association opposite to hypothesis"))
+write_csv(criterion_direction, "criterion_direction_audit.csv")
+knitr::kable(criterion_direction[, c("target", "expected_direction", "interpretation", "singular_fit")],
+  caption = "Direction of criterion evidence and singular-fit diagnostics")
+```
+
+**Interpretation.** Both outcomes are external criteria; neither was used to
+construct, weight, or orient DPI. After adjustment for tournament and the
+team/match dependence structure,
+`r nrow(significant_target_models)` of `r length(target_vars)` criterion models remained
+significant after BH correction. Significance alone does not establish favorable
+criterion validity; the direction audit above distinguishes favorable and opposite
+associations. Singular fits indicate a variance component estimated at the boundary.
+`r if (nrow(significant_target_models) > 0) paste0(
+  "The supported criterion outcome(s) were: ",
+  paste(significant_target_models$label, collapse = "; "), "."
+) else "No criterion outcome met the adjusted significance threshold."`
+A positive coefficient means that the outcome increases with higher DPI; for
+ball-recovery time, a negative coefficient represents the theoretically
+favorable direction. Correlations are descriptive marginal associations,
+whereas the mixed models provide the primary criterion-validity tests.
+
+## Exploratory Structural Diagnostics
+
+These models are exploratory construct-validity checks. They ask which
+defensive-action, pressure, physical, and defensive spatial variables are associated with the PLS-SEM DPI score after
+adjusting for tournament and retaining the same random-effects structure.
+Because most of these predictors are also candidate indicators for DPI, these
+models should be interpreted as diagnostics of the index structure rather than
+as independent validation tests.
+
+```{r predictor-screening}
+analysis_df <- sem_data
+analysis_df$dpi_10 <- analysis_df$dpi_pls_10
+
+candidate_predictors <- dpi_inputs
+candidate_predictors <- candidate_predictors[
+  candidate_predictors %in% names(analysis_df)
+]
+candidate_predictors <- candidate_predictors[vapply(
+  candidate_predictors,
+  function(var) {
+    sum(is.finite(analysis_df[[var]])) >= 40 &&
+      sd(analysis_df[[var]], na.rm = TRUE) > 0
+  },
+  logical(1)
+)]
+
+predictor_results <- bind_rows_base(lapply(candidate_predictors, function(var) {
+  work <- analysis_df[
+    complete.cases(analysis_df[, c(
+      "dpi_pls_10",
+      var,
+      "level",
+      "team_unit",
+      "tournament_match_id"
+    )]),
+  ]
+  work$predictor_z <- zscore(work[[var]])
+  fit <- fit_lme_model(dpi_pls_10 ~ level + predictor_z, data = work)
+  term <- lme_term_row(fit, "predictor_z", nrow(work), label_var(var))
+  vc <- lme_variance_components(fit)
+  data.frame(
+    variable = var,
+    label = as.character(label_var(var)),
+    n = nrow(work),
+    estimate_dpi_per_1sd = term$estimate,
+    std_error = term$std_error,
+    df = term$df,
+    t = term$t,
+    p_value = term$p_value,
+    ci_low = term$ci_low,
+    ci_high = term$ci_high,
+    standardized_beta = term$estimate / sd(work$dpi_pls_10, na.rm = TRUE),
+    vc,
+    stringsAsFactors = FALSE
+  )
+}))
+predictor_results <- predictor_results[order(predictor_results$p_value), ]
+predictor_results$p_fdr <- p.adjust(predictor_results$p_value, method = "BH")
+significant_predictors <- predictor_results[predictor_results$p_fdr < alpha, ]
+
+write_csv(predictor_results, "pls_sem_dpi_predictor_mixed_models.csv")
+display_table(significant_predictors)
+```
+
+**Interpretation.** `r nrow(significant_predictors)` of
+`r nrow(predictor_results)` exploratory indicator-to-DPI models remained
+significant after BH correction. These associations describe the internal
+behavior of the composite and help identify its dominant physical, pressure,
+and spatial features. They are not independent validation evidence because the
+same variables were eligible to participate in DPI construction.
+
+## Graphical Results
+
+All figures use the 23-candidate estimation sample and fitted model. Large candidate grids are paginated without dropping variables. Scatter
+lines and Pearson correlations are unadjusted descriptive summaries; crossed
+mixed-model effects are shown separately. Component definitions are generated
+from the retained indicator map. Formative weights are shown by component and higher-order
+bootstrap uncertainty is displayed separately.
+
+### DPI and Criterion-Outcome Plots
+
+```{r figure-dpi-targets, include=FALSE}
+# Figure 1: DPI distribution by tournament
+figure_1_path <- file.path(
+  figure_dir,
+  "figure_1_dpi_by_tournament.png"
+)
+
+png(
+  figure_1_path,
+  width = 1100,
+  height = 760,
+  res = 130
+)
+
+boxplot(
+  dpi_10 ~ level,
+  data = analysis_df,
+  col = level_colors[levels(analysis_df$level)],
+  ylab = "PLS-SEM DPI (0-10)",
+  xlab = "Tournament",
+  main = "PLS-SEM DPI distribution by tournament"
+)
+
+stripchart(
+  dpi_10 ~ level,
+  data = analysis_df,
+  vertical = TRUE,
+  method = "jitter",
+  pch = 21,
+  bg = "#1F293355",
+  col = "#1F293355",
+  add = TRUE
+)
+
+dev.off()
+
+knitr::include_graphics(figure_1_path)
+
+
+# Figure 9: DPI and target boxplots
+figure_9_path <- file.path(
+  figure_dir,
+  "figure_9_dpi_targets_boxplots_by_tournament.png"
+)
+
+plot_box_grid(
+  analysis_df,
+  c("dpi_10", target_vars),
+  "PLS-SEM DPI and target outcomes by tournament",
+  basename(figure_9_path)
+)
+
+knitr::include_graphics(figure_9_path)
+
+
+# Figure 2: DPI target validation
+figure_2_path <- file.path(
+  figure_dir,
+  "figure_2_dpi_target_validation.png"
+)
+
+png(
+  figure_2_path,
+  width = 1500,
+  height = 520,
+  res = 130
+)
+
+old_par <- par(
+  mfrow = c(1, 3),
+  mar = c(4, 4, 3, 1)
+)
+
+for (target in target_vars) {
+  work <- analysis_df[
+    complete.cases(analysis_df[, c("dpi_10", target)]),
+    ,
+    drop = FALSE
+  ]
+
+  plot(
+    work$dpi_10,
+    work[[target]],
+    pch = 21,
+    bg = level_colors[as.character(work$level)],
+    col = "white",
+    xlab = "PLS-SEM DPI (0-10)",
+    ylab = label_var(target),
+    main = label_var(target)
+  )
+
+  abline(
+    lm(work[[target]] ~ work$dpi_10),
+    lwd = 2
+  )
+
+  r_row <- target_corr[target_corr$target == target, ]
+
+  if (nrow(r_row) > 0) {
+    legend(
+      "topright",
+      legend = paste0(
+        "r = ",
+        fmt(r_row$r, 2),
+        ", q ",
+        fmt_p(r_row$p_fdr)
+      ),
+      bty = "n",
+      cex = 0.8
+    )
+  }
+}
+
+plot.new()
+
+legend(
+  "center",
+  legend = names(level_colors),
+  pt.bg = level_colors,
+  pch = 21,
+  col = "white",
+  bty = "n",
+  title = "Tournament"
+)
+
+par(old_par)
+dev.off()
+
+knitr::include_graphics(figure_2_path)
+
+
+# Figure 4: Tournament contrasts
+figure_4_path <- file.path(
+  figure_dir,
+  "figure_4_dpi_tournament_contrasts.png"
+)
+
+plot_forest(
+  pairwise,
+  "estimate",
+  "ci_low",
+  "ci_high",
+  "contrast",
+  "Mixed-model tournament contrasts for PLS-SEM DPI",
+  "PLS-SEM DPI-point difference",
+  basename(figure_4_path)
+)
+
+knitr::include_graphics(figure_4_path)
+```
+
+**Figure 5. PLS-SEM DPI distribution by tournament.**
+
+```{r include-figure-1, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_1_dpi_by_tournament.png")
+```
+
+**Figure 6. Unadjusted associations of DPI with forced turnovers and ball-recovery time.** Lines are pooled ordinary least-squares fits; r and q describe unadjusted Pearson correlations, not tournament-adjusted mixed-model effects.
+
+```{r include-figure-2, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_2_dpi_target_validation.png")
+```
+
+**Figure 7. Tournament contrasts from the mixed model.**
+
+```{r include-figure-4, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_4_dpi_tournament_contrasts.png")
+```
+
+**Figure 8. PLS-SEM DPI and target defensive outcomes by tournament.**
+
+```{r include-figure-9, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_9_dpi_targets_boxplots_by_tournament.png")
+```
+
+### Defensive-Action, Pressure, Physical, and Spatial Plots
+
+```{r figure-predictors, include=FALSE}
+# Figure 5: Significant predictor forest plot
+figure_5_path <- file.path(
+  figure_dir,
+  "figure_5_dpi_predictor_forest.png"
+)
+
+sig_predictors <- predictor_results[
+  predictor_results$p_fdr < alpha,
+]
+
+sig_predictors$abs_beta <- abs(
+  sig_predictors$estimate_dpi_per_1sd
+)
+
+sig_predictors <- sig_predictors[
+  order(-sig_predictors$abs_beta),
+]
+
+# Show every FDR-significant candidate; plot height adapts to row count.
+
+if (nrow(sig_predictors) > 0) {
+  plot_forest(
+    sig_predictors,
+    "estimate_dpi_per_1sd",
+    "ci_low",
+    "ci_high",
+    "label",
+    "FDR-significant variables associated with PLS-SEM DPI",
+    "PLS-SEM DPI-point change per 1 SD predictor increase",
+    basename(figure_5_path)
+  )
+} else {
+  png(
+    figure_5_path,
+    width = 1100,
+    height = 560,
+    res = 130
+  )
+
+  plot.new()
+  text(
+    0.5,
+    0.5,
+    "No FDR-significant predictors."
+  )
+
+  dev.off()
+}
+
+knitr::include_graphics(figure_5_path)
+
+
+# Figure 10: Pressure and defensive-action boxplots
+figure_10_path <- file.path(
+  figure_dir,
+  "figure_10_pressure_boxplots_by_tournament.png"
+)
+
+plot_box_grid(
+  analysis_df,
+  c(iv_pressure, iv_defensive_actions),
+  "Pressure and defensive-action variables by tournament",
+  basename(figure_10_path)
+)
+
+knitr::include_graphics(figure_10_path)
+
+
+# Figure 11: GPS and TSA boxplots
+figure_11_path <- file.path(
+  figure_dir,
+  "figure_11_gps_tsa_boxplots_by_tournament.png"
+)
+
+plot_box_grid(
+  analysis_df,
+  c(iv_gps, iv_tsa),
+  "Physical and defensive spatial candidates by tournament",
+  basename(figure_11_path)
+)
+
+knitr::include_graphics(figure_11_path)
+
+
+# Select the top predictor variables
+top_predictor_vars <- predictor_results$variable[
+  order(
+    predictor_results$p_fdr,
+    predictor_results$p_value
+  )
+]
+
+top_predictor_vars <- unique(top_predictor_vars)
+
+top_predictor_vars <- top_predictor_vars[
+  seq_len(
+    min(6, length(top_predictor_vars))
+  )
+]
+
+
+# Figure 12: Top predictors versus DPI
+figure_12_path <- file.path(
+  figure_dir,
+  "figure_12_top_predictors_vs_dpi.png"
+)
+
+plot_scatter_grid(
+  analysis_df,
+  top_predictor_vars,
+  "dpi_10",
+  "Top predictor variables vs PLS-SEM DPI",
+  basename(figure_12_path)
+)
+
+knitr::include_graphics(figure_12_path)
+
+
+# Figure 13: Pressure variables versus target outcomes
+figure_13_path <- file.path(
+  figure_dir,
+  "figure_13_pressure_vs_targets.png"
+)
+
+plot_scatter_grid(
+  analysis_df,
+  c(iv_pressure, iv_defensive_actions),
+  c("forced_turnovers", "ball_recovery_time"),
+  "Pressure and defensive-action variables vs target defensive outcomes",
+  basename(figure_13_path)
+)
+
+knitr::include_graphics(figure_13_path)
+
+
+# Figure 14: Physical and defensive spatial candidates versus target outcomes
+figure_14_path <- file.path(
+  figure_dir,
+  "figure_14_gps_tsa_vs_targets.png"
+)
+
+plot_scatter_grid(
+  analysis_df,
+  c(iv_gps, iv_tsa),
+  c("forced_turnovers", "ball_recovery_time"),
+  "Physical and defensive spatial candidates vs target defensive outcomes",
+  basename(figure_14_path)
+)
+
+knitr::include_graphics(figure_14_path)
+```
+
+**Figure 9. All FDR-significant candidate-to-DPI associations from tournament-adjusted crossed mixed models.** These are structural diagnostics, not independent validation.
+
+```{r include-figure-5, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_5_dpi_predictor_forest.png")
+```
+
+**Figure 10. All pressure and defensive-action candidates by tournament (paginated).**
+
+```{r include-figure-10, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_10_pressure_boxplots_by_tournament.png")
+```
+
+**Figure 11. All physical and defensive spatial candidates by tournament (paginated).**
+
+```{r include-figure-11, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_11_gps_tsa_boxplots_by_tournament.png")
+```
+
+**Figure 12. Six candidates with the smallest adjusted association p values plotted against DPI.** Scatter lines are unadjusted descriptive fits; candidate ordering comes from the adjusted mixed models.
+
+```{r include-figure-12, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_12_top_predictors_vs_dpi.png")
+```
+
+**Figure 13. Unadjusted pressure and defensive-action associations with both criterion outcomes (all pairs, paginated).**
+
+```{r include-figure-13, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_13_pressure_vs_targets.png")
+```
+
+**Figure 14. Unadjusted physical and defensive spatial associations with both criterion outcomes (all pairs, paginated).**
+
+```{r include-figure-14, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_14_gps_tsa_vs_targets.png")
+```
+
+### PLS-SEM Model Diagnostics
+
+```{r figure-pls-diagnostics, include=FALSE}
+# Figure 15: PLS outer weights
+figure_15_path <- file.path(
+  figure_dir,
+  "figure_15_pls_outer_weights.png"
+)
+
+plot_pls_outer_weights(
+  outer_weights,
+  basename(figure_15_path)
+)
+
+knitr::include_graphics(figure_15_path)
+
+
+# Figure 16: Construct correlation heatmap
+figure_16_path <- file.path(
+  figure_dir,
+  "figure_16_pls_construct_correlations.png"
+)
+
+plot_construct_correlation_heatmap(
+  construct_scores,
+  basename(figure_16_path)
+)
+
+knitr::include_graphics(figure_16_path)
+
+
+# Figure 17: Mixed-model target effects
+figure_17_path <- file.path(
+  figure_dir,
+  "figure_17_pls_target_mixed_effects.png"
+)
+
+target_effect_plot <- target_mixed
+target_outcome_sd <- vapply(target_effect_plot$target,
+  function(v) sd(sem_data[[v]], na.rm = TRUE), numeric(1))
+target_effect_plot$estimate_standardized <- target_effect_plot$estimate_target_per_1sd_dpi / target_outcome_sd
+target_effect_plot$low_standardized <- target_effect_plot$ci_low / target_outcome_sd
+target_effect_plot$high_standardized <- target_effect_plot$ci_high / target_outcome_sd
+target_effect_plot$plot_label <- paste0(target_effect_plot$label,
+  ifelse(target_effect_plot$singular_fit, " [singular fit]", ""))
+plot_forest(
+  target_effect_plot,
+  "estimate_standardized",
+  "low_standardized",
+  "high_standardized",
+  "plot_label",
+  "Crossed mixed-model criterion associations",
+  "Outcome SD change per 1 SD higher DPI",
+  basename(figure_17_path)
+)
+
+knitr::include_graphics(figure_17_path)
+```
+
+**Figure 15. Formative outer weights, separated by receiving component and higher-order DPI (paginated).**
+
+```{r include-figure-15, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_15_pls_outer_weights.png")
+```
+
+**Figure 16. Correlations among PLS-SEM construct scores.**
+
+```{r include-figure-16, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_16_pls_construct_correlations.png")
+```
+
+**Figure 17. Tournament-adjusted criterion associations from crossed team/match mixed models.** Estimates and 95% intervals are standardized by outcome SD for comparable axes; raw-unit estimates remain in the criterion table. Higher forced turnovers is favorable; longer ball-recovery time is unfavorable. Boundary/singular fits are explicitly labelled.
+
+```{r include-figure-18, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_17_pls_target_mixed_effects.png")
+```
+
+### Model Structure and Bootstrap Evidence
+
+```{r generate-model-figures, include=FALSE}
+plot_pls_diagram("figure_18_pls_structure.png")
+plot_higher_order_bootstrap("figure_19_higher_order_bootstrap.png")
+plot_correlation_heatmap(sem_data, iv_defensive_actions,
+  "Correlation matrix of defensive-action candidates", "figure_20_defensive_action_correlations.png")
+```
+
+**Figure 18. Formative PLS structure generated from the current indicator map.** Each component is defined by the indicators listed in the component-definition table. Node labels show higher-order weights; indicator arrows show first-stage weights. No criterion outcome enters this diagram.
+
+```{r include-pls-structure, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_18_pls_structure.png")
+```
+
+```{r higher-order-bootstrap-table, echo=FALSE}
+if (run_bootstrap) {
+  higher_order_inference <- bootstrap_results[grepl("^dpi_weight:", bootstrap_results$parameter), ]
+  higher_order_inference$component <- sub("->DPI$", "", sub("^dpi_weight:", "", higher_order_inference$parameter))
+  higher_order_inference$indicators <- component_summary$indicators[
+    match(higher_order_inference$component, component_summary$component)]
+  write_csv(higher_order_inference, "higher_order_bootstrap_summary.csv")
+  knitr::kable(higher_order_inference[, c("component", "indicators", "estimate",
+    "ci_95_low", "ci_95_high", "p_fdr")], digits = 3,
+    caption = "Higher-order weights, uncertainty and current component definitions")
+}
+```
+
+**Figure 19. Higher-order component weights with bootstrap percentile 95% intervals.** Colors indicate BH-adjusted significance across the bootstrap parameter family. Intervals are unadjusted percentile intervals, so their exclusion of zero need not agree with adjusted q values.
+
+```{r include-bootstrap, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_19_higher_order_bootstrap.png")
+```
+
+**Figure 20. Correlations among all defensive-action candidates before redundancy/PCA exclusions.**
+
+```{r include-defensive-action-correlations, echo=FALSE, out.width='100%'}
+include_saved_figures("figure_20_defensive_action_correlations.png")
+```
+
+# Discussion and Overall Interpretation
+
+```{r summary-output}
+pairwise_view <- pairwise
+pairwise_view$estimate_ci <- paste0(
+  fmt(pairwise_view$estimate, 2),
+  " ",
+  ci_text(pairwise_view$ci_low, pairwise_view$ci_high, 2)
+)
+pairwise_view$adjusted_p <- fmt_p(pairwise_view$p_fdr)
+
+target_mixed_view <- target_mixed
+target_mixed_view$estimate_ci <- paste0(
+  fmt(target_mixed_view$estimate_target_per_1sd_dpi, 2),
+  " ",
+  ci_text(target_mixed_view$ci_low, target_mixed_view$ci_high, 2)
+)
+target_mixed_view$adjusted_p <- fmt_p(target_mixed_view$p_fdr)
+
+display_table(pairwise_view[, c(
+  "contrast",
+  "estimate_ci",
+  "t",
+  "df",
+  "cohens_d",
+  "adjusted_p"
+)])
+display_table(target_mixed_view[, c(
+  "label",
+  "n",
+  "estimate_ci",
+  "t",
+  "df",
+  "standardized_beta",
+  "adjusted_p"
+)])
+
+summary_lines <- c(
+  "# PLS-SEM DPI Analysis Summary",
+  "",
+  paste0("Generated: ", Sys.Date()),
+  "",
+  "## Scope",
+  "",
+  "- All available group and knockout matches",
+  "- Tournaments: U17, FIFA World Cup 2022, FIFA World Cup 2026",
+  paste0(
+    "- Eligible player-match observations: ",
+    sum(sample_characteristics$eligible_player_observations)
+  ),
+  paste0("- Matches: ", sum(sample_characteristics$matches)),
+  paste0("- Team-match observations: ", nrow(sem_data)),
+  paste0(
+    "- FIFA-classified extra-time matches: ",
+    sum(duration_check$extra_time_matches),
+    " of ",
+    sum(duration_check$matches)
+  ),
+  "- Player cumulative variables are normalized to 90 minutes using corrected player-specific time on field",
+  "- Team cumulative event counts are normalized to 90 minutes using FIFA-derived nominal match duration",
+  "- DPI estimated as a target-free Mixed Two-Step higher-order composite using plspm",
+  "- Mixed-model validation uses random intercepts for tournament-specific team and tournament-specific match",
+  "",
+  "## PLS-SEM Construction",
+  "",
+  paste0("- Initial DPI indicators: ", length(dpi_inputs)),
+  paste0("- Removed by collinearity screening: ", length(collinearity$removed)),
+  paste0("- PCA-derived latent components: ", length(latent_component_names)),
+  paste0("- Retained PLS-SEM indicators: ", nrow(indicator_map)),
+  paste0("- Inner weighting scheme: ", pls_inner_scheme),
+  "- Validation outcomes included in PLS construction: no",
+  paste0("- Bootstrap requested: ", run_bootstrap),
+  paste0("- Bootstrap resamples: ", ifelse(run_bootstrap, n_boot, 0)),
+  paste0("- PLS maximum iterations per fit: ", pls_max_iterations),
+  if (run_bootstrap) {
+    paste0(
+      "- Bootstrap non-convergence rate: ",
+      sprintf("%.2f%%", 100 * bootstrap_failure_rate)
+    )
+  } else {
+    "- Bootstrap non-convergence rate: not evaluated"
+  },
+  "",
+  "## Mixed-Model Validation",
+  "",
+  paste0(
+    "- Omnibus tournament effect: F(",
+    omnibus$num_df,
+    ", ",
+    omnibus$den_df,
+    ") = ",
+    fmt(omnibus$f_value, 2),
+    ", p ",
+    fmt_p(omnibus$p_value),
+    ", partial eta-squared = ",
+    fmt(omnibus$partial_eta_sq, 3)
+  ),
+  paste0(
+    "- FDR-significant pairwise contrasts: ",
+    sum(pairwise$p_fdr < alpha),
+    " of ",
+    nrow(pairwise)
+  ),
+  paste0(
+    "- FDR-significant target validation models: ",
+    sum(target_mixed$p_fdr < alpha),
+    " of ",
+    nrow(target_mixed)
+  ),
+  paste0(
+    "- FDR-significant predictor screening models: ",
+    sum(predictor_results$p_fdr < alpha),
+    " of ",
+    nrow(predictor_results)
+  ),
+  "",
+  "## Key Output Files",
+  "",
+  "- pls_sem_sample_characteristics.csv",
+  "- pls_sem_pre_model_descriptives.csv",
+  "- pls_sem_variable_selection_flow.csv",
+  "- pls_sem_indicator_map.csv",
+  "- pls_sem_validation_target_map.csv",
+  "- pls_sem_estimation_settings.csv",
+  "- pls_sem_indicator_scaling.csv",
+  "- pls_sem_component_score_scaling.csv",
+  "- pls_sem_component_formula_signs.csv",
+  "- pls_sem_component_formula_audit.csv",
+  "- pls_sem_dpi_formula_weights.csv",
+  "- pls_sem_dpi_score_scaling.csv",
+  "- pls_sem_dpi_reconstruction_equations.md",
+  "- pls_sem_model_summary.txt",
+  "- pls_sem_bootstrap_summary.txt",
+  "- pls_sem_bootstrap_fit_audit.csv",
+  "- pls_sem_bootstrap_results.csv",
+  "- pls_sem_outer_weights.csv",
+  "- pls_sem_outer_loadings.csv",
+  "- pls_sem_path_coefficients.csv",
+  "- pls_sem_dpi_scores_by_team_match.csv",
+  "- pls_sem_dpi_mixed_model_omnibus.csv",
+  "- pls_sem_dpi_mixed_model_pairwise.csv",
+  "- pls_sem_dpi_target_mixed_models.csv",
+  "- pls_sem_dpi_predictor_mixed_models.csv",
+  "- figures/"
+)
+writeLines(summary_lines, file.path(output_dir, "pls_sem_analysis_summary.md"))
+```
+
+## Principal Findings
+
+The analysis reduced a broad candidate set into
+`r length(latent_component_names)` lower-order defensive-behavior dimensions
+and combined them into a reproducible higher-order DPI. The PCA and PLS-SEM
+steps should be interpreted as construct development: they identify recurring
+patterns among the retained physical, pressure, defensive-action and spatial
+indicators, then estimate their relative contributions to a single
+score. The exported scaling constants and weights allow the score to be
+reconstructed without refitting the model.
+
+Known-groups evidence was evaluated through the tournament comparison. The
+omnibus tournament effect was
+`r if (omnibus$p_value < alpha) "statistically significant" else "not statistically significant"`
+with partial $\eta^2$ = `r fmt(omnibus$partial_eta_sq, 3)`, while
+`r nrow(significant_pairwise)` pairwise contrasts survived BH correction.
+These comparisons indicate whether the composite distinguishes the competitive
+contexts represented by the youth and adult tournaments; they do not, by
+themselves, establish that a higher score always reflects more successful
+defending.
+
+Criterion associations were assessed separately. The adjusted mixed models identified associations for
+`r nrow(significant_target_models)` of `r length(target_vars)` external outcomes.
+Statistical significance supports the hypothesized validity only when the direction is favorable:
+higher forced turnovers and shorter recovery time are favorable defensive
+outcomes. An unsupported criterion does not necessarily invalidate the
+composite; it indicates that DPI did not explain that outcome beyond tournament
+and the repeated team/match structure in this sample.
+
+## Interpretation and Limitations
+
+This expansion is exploratory. New candidates can alter the construct and
+should not be adopted solely for favorable criterion associations. Counts
+reflect opportunities/activity, not necessarily quality. Possession regains were deliberately excluded to limit conceptual overlap
+with forced turnovers. The validation outcomes themselves remain excluded
+from construction; correlations among defensive processes and outcomes may
+nevertheless limit their conceptual independence. Phase shares are excluded to avoid the home-team-only complete-case sample.
+
+The rectangular area proxies summarize defensive-block dimensions and may still
+share information across blocks. Products of reported summary dimensions
+are not convex-hull areas or averages of instantaneous areas. Full-match-starter
+selection is retained, so player averages remain subject to substitution-related
+changes in sample composition.
+
+The inherited bootstrap refits both PLS stages conditional on selected
+indicators and PCA block assignments. It does not repeat correlation screening
+or PCA per resample, and does not quantify uncertainty in indicator selection
+or component assignment.
+
+
+DPI is best described as a multidimensional index of observable defensive
+behavior and associated physical demand. It is not a direct measure of match
+success, tactical quality, or player ability. Several indicators contributing
+to the score reflect workload or spatial organization and may increase because
+a team is defending more often rather than defending more effectively.
+Accordingly, interpretation should consider the component profile and external
+criterion results alongside the overall score.
+
+The analysis is observational and relies on variables available consistently
+across FIFA report formats. Team-match observations are repeated within teams
+and paired within matches; mixed-effects models address this dependence, but
+unmeasured opponent strength, game state, tactical role, and score effects may
+remain. PCA selection and PLS weights are sample-dependent, and min-max scaling
+to 0-10 is specific to the observed tournaments. External validation in other
+competitions and prospective prediction of defensive outcomes are therefore
+needed before treating the scale as universally calibrated.
+
+# Reproducibility and Session Information
+
+```{r session-info}
+sessionInfo()
+```

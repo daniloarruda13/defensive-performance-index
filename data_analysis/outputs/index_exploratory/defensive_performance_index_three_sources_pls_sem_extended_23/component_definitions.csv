@@ -1,0 +1,7 @@
+"component","retained_indicators","indicators"
+"LatentComponent1",3,"Pressing direction: inside (count per 90 match-min); Pressing direction: outside (count per 90 match-min); Team pushing on (count per 90 match-min)"
+"LatentComponent2",3,"Total distance (m per 90 player-min); Zone 2 distance (m per 90 player-min); Zone 3 distance (m per 90 player-min)"
+"LatentComponent3",3,"Rectangular block area: high (m2); Rectangular block area: mid (m2); Rectangular block area: low (m2)"
+"LatentComponent4",2,"Zone 5 distance (m per 90 player-min); Top speed (km/h)"
+"LatentComponent5",2,"Blocks (count per 90 player-min); Clearances (count per 90 player-min)"
+"LatentComponent6",1,"Average pressure duration (s)"

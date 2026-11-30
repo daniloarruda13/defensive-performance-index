@@ -1,0 +1,70 @@
+"tournament","variable","available_team_matches","total_team_matches"
+"U17","total_pressures",208,208
+"U17","direct_pressures",208,208
+"U17","avg_pressure_duration",208,208
+"U17","pressing_direction_inside",208,208
+"U17","pressing_direction_outside",208,208
+"U17","tackles_made_won",208,208
+"U17","defensive_high_area",208,208
+"U17","defensive_mid_area",208,208
+"U17","defensive_low_area",208,208
+"U17","total_distance_m",208,208
+"U17","zone_1_0_7_kmh_m",208,208
+"U17","zone_2_7_15_kmh_m",208,208
+"U17","zone_3_15_20_kmh_m",208,208
+"U17","zone_4_20_25_kmh_m",208,208
+"U17","zone_5_25_plus_kmh_m",208,208
+"U17","high_speed_runs",208,208
+"U17","sprints",208,208
+"U17","top_speed_kmh",208,208
+"U17","team_pushing_on",208,208
+"U17","team_pushing_on_into_pressing",208,208
+"U17","interceptions",208,208
+"U17","blocks",208,208
+"U17","clearances",208,208
+"FWC 2022","total_pressures",128,128
+"FWC 2022","direct_pressures",128,128
+"FWC 2022","avg_pressure_duration",128,128
+"FWC 2022","pressing_direction_inside",128,128
+"FWC 2022","pressing_direction_outside",128,128
+"FWC 2022","tackles_made_won",128,128
+"FWC 2022","defensive_high_area",128,128
+"FWC 2022","defensive_mid_area",128,128
+"FWC 2022","defensive_low_area",128,128
+"FWC 2022","total_distance_m",128,128
+"FWC 2022","zone_1_0_7_kmh_m",128,128
+"FWC 2022","zone_2_7_15_kmh_m",128,128
+"FWC 2022","zone_3_15_20_kmh_m",128,128
+"FWC 2022","zone_4_20_25_kmh_m",128,128
+"FWC 2022","zone_5_25_plus_kmh_m",128,128
+"FWC 2022","high_speed_runs",128,128
+"FWC 2022","sprints",128,128
+"FWC 2022","top_speed_kmh",128,128
+"FWC 2022","team_pushing_on",128,128
+"FWC 2022","team_pushing_on_into_pressing",128,128
+"FWC 2022","interceptions",128,128
+"FWC 2022","blocks",128,128
+"FWC 2022","clearances",128,128
+"FWC 2026","total_pressures",208,208
+"FWC 2026","direct_pressures",208,208
+"FWC 2026","avg_pressure_duration",208,208
+"FWC 2026","pressing_direction_inside",208,208
+"FWC 2026","pressing_direction_outside",208,208
+"FWC 2026","tackles_made_won",208,208
+"FWC 2026","defensive_high_area",208,208
+"FWC 2026","defensive_mid_area",208,208
+"FWC 2026","defensive_low_area",208,208
+"FWC 2026","total_distance_m",208,208
+"FWC 2026","zone_1_0_7_kmh_m",208,208
+"FWC 2026","zone_2_7_15_kmh_m",208,208
+"FWC 2026","zone_3_15_20_kmh_m",208,208
+"FWC 2026","zone_4_20_25_kmh_m",208,208
+"FWC 2026","zone_5_25_plus_kmh_m",208,208
+"FWC 2026","high_speed_runs",208,208
+"FWC 2026","sprints",208,208
+"FWC 2026","top_speed_kmh",208,208
+"FWC 2026","team_pushing_on",208,208
+"FWC 2026","team_pushing_on_into_pressing",208,208
+"FWC 2026","interceptions",208,208
+"FWC 2026","blocks",208,208
+"FWC 2026","clearances",208,208

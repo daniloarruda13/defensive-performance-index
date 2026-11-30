@@ -1,0 +1,26 @@
+variable,label,domain,processing,units,role,selected,component,selection_status
+total_pressures,,Team pressure,team_per90,count per 90 match-min,candidate,false,,Not entered into PCA/PLS-SEM
+direct_pressures,,Team pressure,team_per90,count per 90 match-min,candidate,false,,Removed after PCA: no loading >= .65
+avg_pressure_duration,,Team pressure,team_value,s,candidate,true,LatentComponent6,Used as PLS-SEM indicator
+pressing_direction_inside,,Team pressure,team_per90,count per 90 match-min,candidate,true,LatentComponent1,Used as PLS-SEM indicator
+pressing_direction_outside,,Team pressure,team_per90,count per 90 match-min,candidate,true,LatentComponent1,Used as PLS-SEM indicator
+tackles_made_won,,Defensive action,tackle_proportion,proportion 0-1,candidate,false,,Removed after PCA: no loading >= .65
+defensive_high_area,,Defensive spatial,team_value,m2,candidate,true,LatentComponent3,Used as PLS-SEM indicator
+defensive_mid_area,,Defensive spatial,team_value,m2,candidate,true,LatentComponent3,Used as PLS-SEM indicator
+defensive_low_area,,Defensive spatial,team_value,m2,candidate,true,LatentComponent3,Used as PLS-SEM indicator
+total_distance_m,,Physical,player_per90,m per 90 player-min,candidate,true,LatentComponent2,Used as PLS-SEM indicator
+zone_1_0_7_kmh_m,,Physical,player_per90,m per 90 player-min,candidate,false,,Removed after PCA: no loading >= .65
+zone_2_7_15_kmh_m,,Physical,player_per90,m per 90 player-min,candidate,true,LatentComponent2,Used as PLS-SEM indicator
+zone_3_15_20_kmh_m,,Physical,player_per90,m per 90 player-min,candidate,true,LatentComponent2,Used as PLS-SEM indicator
+zone_4_20_25_kmh_m,,Physical,player_per90,m per 90 player-min,candidate,false,,Removed after PCA: no loading >= .65
+zone_5_25_plus_kmh_m,,Physical,player_per90,m per 90 player-min,candidate,true,LatentComponent4,Used as PLS-SEM indicator
+high_speed_runs,,Physical,player_per90,count per 90 player-min,candidate,false,,Not entered into PCA/PLS-SEM
+sprints,,Physical,player_per90,count per 90 player-min,candidate,false,,Not entered into PCA/PLS-SEM
+top_speed_kmh,,Physical,player_mean,km/h,candidate,true,LatentComponent4,Used as PLS-SEM indicator
+team_pushing_on,,Team pressure,team_per90,count per 90 match-min,candidate,true,LatentComponent1,Used as PLS-SEM indicator
+team_pushing_on_into_pressing,,Team pressure,team_per90,count per 90 match-min,candidate,false,,Not entered into PCA/PLS-SEM
+interceptions,,Defensive action,player_per90,count per 90 player-min,candidate,false,,Removed after PCA: no loading >= .65
+blocks,,Defensive action,player_per90,count per 90 player-min,candidate,true,LatentComponent5,Used as PLS-SEM indicator
+clearances,,Defensive action,player_per90,count per 90 player-min,candidate,true,LatentComponent5,Used as PLS-SEM indicator
+forced_turnovers,Forced turnovers,External criterion,team_per90,count per 90 match-min,validation outcome,false,,Excluded from index construction
+ball_recovery_time,Ball-recovery time,External criterion,team_value,s,validation outcome,false,,Excluded from index construction

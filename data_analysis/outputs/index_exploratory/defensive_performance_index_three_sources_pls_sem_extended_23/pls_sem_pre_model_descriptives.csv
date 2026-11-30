@@ -1,0 +1,76 @@
+"tournament","variable","label","n","mean","sd","median","minimum","maximum"
+"U17","total_pressures","Total pressures (count per 90 match-min)",208,188.004807692308,54.1363904323604,188,57,345
+"U17","direct_pressures","Direct pressures (count per 90 match-min)",208,46.2403846153846,12.987913513567,45,18,83
+"U17","avg_pressure_duration","Average pressure duration (s)",208,1.59918269230769,0.168473697508355,1.58,1.26,2.23
+"U17","pressing_direction_inside","Pressing direction: inside (count per 90 match-min)",208,28.5625,11.0652844212732,27,9,70
+"U17","pressing_direction_outside","Pressing direction: outside (count per 90 match-min)",208,110.764423076923,36.2468360592098,111,25,227
+"U17","tackles_made_won","Tackles won proportion (proportion 0-1)",208,0.28715463891331,0.141597275532049,0.266964285714286,0,0.729166666666667
+"U17","defensive_high_area","Rectangular block area: high (m2)",208,1444.79326923077,135.961171470809,1444,1056,1764
+"U17","defensive_mid_area","Rectangular block area: mid (m2)",208,1101.77884615385,145.553015507408,1092,748,1600
+"U17","defensive_low_area","Rectangular block area: low (m2)",208,932.894230769231,167.480472191802,922,364,1806
+"U17","total_distance_m","Total distance (m per 90 player-min)",208,10110.3747697268,654.636579896201,10168.105,7013.8,11832.48
+"U17","zone_1_0_7_kmh_m","Zone 1 distance (m per 90 player-min)",208,3759.19715144231,230.163902671318,3769.66142857143,2671.3,4439.53333333333
+"U17","zone_2_7_15_kmh_m","Zone 2 distance (m per 90 player-min)",208,4388.37863038004,440.898627298578,4437.615,3055.8,5590.72
+"U17","zone_3_15_20_kmh_m","Zone 3 distance (m per 90 player-min)",208,1324.61124046093,174.751914488822,1318.98839285714,875.657142857143,1787.16
+"U17","zone_4_20_25_kmh_m","Zone 4 distance (m per 90 player-min)",208,479.952039262821,79.7580097840658,474.8,275.5,677.22
+"U17","zone_5_25_plus_kmh_m","Zone 5 distance (m per 90 player-min)",208,158.358268086081,42.6603024100253,156.05,47.72,300.2
+"U17","high_speed_runs","High-speed runs (count per 90 player-min)",208,117.666695283883,14.7243621732847,117.816666666667,77.2857142857143,157.4
+"U17","sprints","Sprints (count per 90 player-min)",208,36.5018238705739,5.92537470671133,36.1833333333333,21.7142857142857,51.6666666666667
+"U17","top_speed_kmh","Top speed (km/h)",208,31.1595138888889,1.1534286735453,31.177380952381,28.04,34.76
+"U17","team_pushing_on","Team pushing on (count per 90 match-min)",208,126.072115384615,45.0097100779446,127,34,313
+"U17","team_pushing_on_into_pressing","Team pushing into pressing (count per 90 match-min)",208,64.7307692307692,24.6841813138474,63,16,137
+"U17","interceptions","Interceptions (count per 90 player-min)",208,0.83159913003663,0.385395392768064,0.833333333333333,0,1.8
+"U17","blocks","Blocks (count per 90 player-min)",208,2.52976953601954,0.905062761295766,2.42857142857143,0.6,6
+"U17","clearances","Clearances (count per 90 player-min)",208,4.29009653540904,1.62927465065991,4,0.5,9.8
+"U17","forced_turnovers","Forced turnovers (per 90 match-min)",208,40.1923076923077,7.56878527842205,39,21,62
+"U17","ball_recovery_time","Ball-recovery time (s)",208,12.7633653846154,3.37014617454938,12.765,4.68,25.81
+"FWC 2022","total_pressures","Total pressures (count per 90 match-min)",128,284.2734375,79.411959356749,282,139,637
+"FWC 2022","direct_pressures","Direct pressures (count per 90 match-min)",128,47.798828125,11.1352219514132,48,24,74
+"FWC 2022","avg_pressure_duration","Average pressure duration (s)",128,1.483359375,0.128970956528797,1.5,1.14,1.85
+"FWC 2022","pressing_direction_inside","Pressing direction: inside (count per 90 match-min)",128,47.4609375,14.1676352050421,46.5,22,100
+"FWC 2022","pressing_direction_outside","Pressing direction: outside (count per 90 match-min)",128,162.3359375,53.8508570097912,159,57,438
+"FWC 2022","tackles_made_won","Tackles won proportion (proportion 0-1)",128,0.263341512287522,0.125020570248387,0.240646258503401,0,0.625
+"FWC 2022","defensive_high_area","Rectangular block area: high (m2)",128,1489.7890625,111.343099757826,1480,1160,1702
+"FWC 2022","defensive_mid_area","Rectangular block area: mid (m2)",128,1079.859375,119.543010042411,1064,760,1476
+"FWC 2022","defensive_low_area","Rectangular block area: low (m2)",128,900.2421875,121.324108521608,896.5,624,1184
+"FWC 2022","total_distance_m","Total distance (m per 90 player-min)",128,10423.2071278907,505.200061032396,10384.9325,9439.54285714286,11785.06
+"FWC 2022","zone_1_0_7_kmh_m","Zone 1 distance (m per 90 player-min)",128,3809.69095915297,216.649741056626,3797.69656053459,3268.76666666667,4399.21666666667
+"FWC 2022","zone_2_7_15_kmh_m","Zone 2 distance (m per 90 player-min)",128,4470.25833579738,398.79120719594,4439.89305927904,3559.36666666667,5585.26
+"FWC 2022","zone_3_15_20_kmh_m","Zone 3 distance (m per 90 player-min)",128,1344.1992084537,184.40396107104,1321.99,884.8,1856.84
+"FWC 2022","zone_4_20_25_kmh_m","Zone 4 distance (m per 90 player-min)",128,591.303529261006,89.6525499764251,591.602678571429,369.32,830.12
+"FWC 2022","zone_5_25_plus_kmh_m","Zone 5 distance (m per 90 player-min)",128,208.366070002612,59.2191384339761,200.08,93.28,391.8
+"FWC 2022","high_speed_runs","High-speed runs (count per 90 player-min)",128,119.168926376493,14.2177431340882,119.55,75,158.2
+"FWC 2022","sprints","Sprints (count per 90 player-min)",128,46.1731713010201,6.10597904259833,46.5284703504043,31.25,63.4
+"FWC 2022","top_speed_kmh","Top speed (km/h)",128,31.2993681795635,0.871474228752885,31.3527777777778,28.56,33.62
+"FWC 2022","team_pushing_on","Team pushing on (count per 90 match-min)",128,338.548828125,105.263645657184,324,161,795
+"FWC 2022","team_pushing_on_into_pressing","Team pushing into pressing (count per 90 match-min)",128,140.380859375,47.3822822799705,135.5,55,385
+"FWC 2022","interceptions","Interceptions (count per 90 player-min)",128,0.848954848775888,0.416090626142989,0.8,0,2.4
+"FWC 2022","blocks","Blocks (count per 90 player-min)",128,2.43442675104355,0.732206566342455,2.4,0.4,4.2
+"FWC 2022","clearances","Clearances (count per 90 player-min)",128,3.92065502500587,1.43198803909895,3.6,1,9.2
+"FWC 2022","forced_turnovers","Forced turnovers (per 90 match-min)",128,69.291015625,12.6331404465818,71.125,38,101
+"FWC 2022","ball_recovery_time","Ball-recovery time (s)",128,12.067578125,3.67469935480158,11.545,5.64,29.76
+"FWC 2026","total_pressures","Total pressures (count per 90 match-min)",208,254.652644230769,65.8790005264619,251,95,471
+"FWC 2026","direct_pressures","Direct pressures (count per 90 match-min)",208,42.625,11.6240681928771,41.5,13,77
+"FWC 2026","avg_pressure_duration","Average pressure duration (s)",208,1.58326923076923,0.1333582752591,1.58,1.29,1.96
+"FWC 2026","pressing_direction_inside","Pressing direction: inside (count per 90 match-min)",208,39.890625,11.8590655550668,38,14,81
+"FWC 2026","pressing_direction_outside","Pressing direction: outside (count per 90 match-min)",208,152.013221153846,45.3819885498986,148.5,41,292
+"FWC 2026","tackles_made_won","Tackles won proportion (proportion 0-1)",208,0.285556774111234,0.142291423491457,0.268571428571429,0,1
+"FWC 2026","defensive_high_area","Rectangular block area: high (m2)",208,1455.38942307692,110.119334845939,1443.5,1152,1760
+"FWC 2026","defensive_mid_area","Rectangular block area: mid (m2)",208,1025.64423076923,107.031659794844,1026,770,1280
+"FWC 2026","defensive_low_area","Rectangular block area: low (m2)",208,793.379807692308,126.317003938586,792,364,1188
+"FWC 2026","total_distance_m","Total distance (m per 90 player-min)",208,10379.7662733156,574.397068707349,10398.08,7382.95,11848.84
+"FWC 2026","zone_1_0_7_kmh_m","Zone 1 distance (m per 90 player-min)",208,4022.41695857312,221.166255069668,4018.86571428571,3086.1,4534.78
+"FWC 2026","zone_2_7_15_kmh_m","Zone 2 distance (m per 90 player-min)",208,4355.01229750884,410.141463502053,4302.7,3081.55,5319.32
+"FWC 2026","zone_3_15_20_kmh_m","Zone 3 distance (m per 90 player-min)",208,1323.29836771397,191.863842011307,1303.79,852.716666666667,1896.08
+"FWC 2026","zone_4_20_25_kmh_m","Zone 4 distance (m per 90 player-min)",208,498.451591321851,86.5550636511194,489.08,270.216666666667,752.52
+"FWC 2026","zone_5_25_plus_kmh_m","Zone 5 distance (m per 90 player-min)",208,180.598273317664,46.8806844681156,179.12,80.7644230769231,318.52
+"FWC 2026","high_speed_runs","High-speed runs (count per 90 player-min)",208,113.858194270616,15.5155084414815,113.714285714286,74.5,163.8
+"FWC 2026","sprints","Sprints (count per 90 player-min)",208,38.8414259523321,6.43226393627044,38.4,21.3333333333333,57
+"FWC 2026","top_speed_kmh","Top speed (km/h)",208,31.1905597527473,0.847413124016258,31.1828571428571,28.7,33.38
+"FWC 2026","team_pushing_on","Team pushing on (count per 90 match-min)",208,234.455528846154,71.9225429154804,227,50,477
+"FWC 2026","team_pushing_on_into_pressing","Team pushing into pressing (count per 90 match-min)",208,114.451923076923,36.1082992073322,114,24,233
+"FWC 2026","interceptions","Interceptions (count per 90 player-min)",208,0.922186912447942,0.417835125222508,0.833333333333333,0.166666666666667,2.2
+"FWC 2026","blocks","Blocks (count per 90 player-min)",208,2.20601738858104,0.81515359913385,2.16666666666667,0.4,5.57142857142857
+"FWC 2026","clearances","Clearances (count per 90 player-min)",208,3.30585113225013,1.39681716069609,3.2,0.666666666666667,9
+"FWC 2026","forced_turnovers","Forced turnovers (per 90 match-min)",208,40.46875,7.32482110546416,40,23,56
+"FWC 2026","ball_recovery_time","Ball-recovery time (s)",208,16.5194230769231,4.69455133382715,16.665,7.09,33.49

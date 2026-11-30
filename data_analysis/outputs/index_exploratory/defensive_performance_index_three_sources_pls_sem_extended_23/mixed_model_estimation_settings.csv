@@ -1,0 +1,7 @@
+"setting","value"
+"random_effects","(1 | team_unit) + (1 | tournament_match_id)"
+"estimation","REML"
+"fixed_effect_df","Satterthwaite"
+"tournament_anova","Type I sequential F test"
+"optimizer","bobyqa"
+"maximum_function_evaluations","200000"

@@ -1,0 +1,2 @@
+"test","f_value","num_df","den_df","p_value","partial_eta_sq","n","team_random_variance","match_random_variance","residual_variance","team_random_ratio","match_random_ratio","residual_ratio","singular_fit","convergence_messages"
+"Linear mixed-effects fixed tournament effect for PLS-SEM DPI",0.0895125369942384,2,145.191596630283,0.914427221953245,0.00123150793392539,544,0.450919141945839,0.828739736795735,1.30017650566824,0.174786013352164,0.321237448638733,0.503976538009102,FALSE,""

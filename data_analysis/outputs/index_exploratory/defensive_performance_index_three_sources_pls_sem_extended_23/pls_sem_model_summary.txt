@@ -1,0 +1,343 @@
+MIXED TWO-STEP STAGE 1
+PARTIAL LEAST SQUARES PATH MODELING (PLS-PM) 
+
+---------------------------------------------------------- 
+MODEL SPECIFICATION 
+1   Number of Cases      544 
+2   Latent Variables     7 
+3   Manifest Variables   28 
+4   Scale of Data        Standardized Data 
+5   Non-Metric PLS       FALSE 
+6   Weighting Scheme     centroid 
+7   Tolerance Crit       1e-06 
+8   Max Num Iters        1000 
+9   Convergence Iters    111 
+10  Bootstrapping        FALSE 
+11  Bootstrap samples    NULL 
+
+---------------------------------------------------------- 
+BLOCKS DEFINITION 
+               Block         Type   Size   Mode
+1   LatentComponent1    Exogenous      3      B
+2   LatentComponent2    Exogenous      3      B
+3   LatentComponent3    Exogenous      3      B
+4   LatentComponent4    Exogenous      2      B
+5   LatentComponent5    Exogenous      2      B
+6   LatentComponent6    Exogenous      1      B
+7                DPI   Endogenous     14      B
+
+---------------------------------------------------------- 
+BLOCKS UNIDIMENSIONALITY 
+                  Mode  MVs  C.alpha  DG.rho  eig.1st  eig.2nd
+LatentComponent1     B    3        0       0     2.55    0.276
+LatentComponent2     B    3        0       0     2.50    0.361
+LatentComponent3     B    3        0       0     1.94    0.780
+LatentComponent4     B    2        0       0     1.60    0.398
+LatentComponent5     B    2        0       0     1.37    0.635
+LatentComponent6     B    1        1       1     1.00    0.000
+DPI                  B   14        0       0     3.25    2.392
+
+---------------------------------------------------------- 
+OUTER MODEL 
+                     weight   loading  communality  redundancy
+LatentComponent1                                              
+  1 C1_1           0.319790   0.39151     1.53e-01    0.00e+00
+  1 C1_2          -1.575012   0.88460     7.83e-01    0.00e+00
+  1 C1_3           0.559492   0.47911     2.30e-01    0.00e+00
+LatentComponent2                                              
+  2 C2_1           1.572104   0.38513     1.48e-01    0.00e+00
+  2 C2_2          -1.668516  -0.16913     2.86e-02    0.00e+00
+  2 C2_3           0.278375   0.40352     1.63e-01    0.00e+00
+LatentComponent3                                              
+  3 C3_1          -0.467544  -0.01837     3.37e-04    0.00e+00
+  3 C3_2           0.547744   0.70033     4.90e-01    0.00e+00
+  3 C3_3           0.673393   0.90261     8.15e-01    0.00e+00
+LatentComponent4                                              
+  4 C4_1           1.000331   1.00000     1.00e+00    0.00e+00
+  4 C4_2          -0.000550   0.60155     3.62e-01    0.00e+00
+LatentComponent5                                              
+  5 C5_1          -0.654466   0.85682     7.34e-01    0.00e+00
+  5 C5_2          -0.553906   0.79299     6.29e-01    0.00e+00
+LatentComponent6                                              
+  6 C6_1           1.000000   1.00000     1.00e+00    0.00e+00
+DPI                                                           
+  7 C1_1           0.100327   0.23150     5.36e-02    5.36e-02
+  7 C1_2          -0.494244   0.52305     2.74e-01    2.74e-01
+  7 C1_3           0.175781   0.28329     8.03e-02    8.03e-02
+  7 C2_1           0.493318  -0.22763     5.18e-02    5.18e-02
+  7 C2_2          -0.523398   0.09997     9.99e-03    9.99e-03
+  7 C2_3           0.087218  -0.23850     5.69e-02    5.69e-02
+  7 C3_1          -0.146509   0.00991     9.82e-05    9.82e-05
+  7 C3_2           0.171760  -0.37759     1.43e-01    1.43e-01
+  7 C3_3           0.211311  -0.48664     2.37e-01    2.37e-01
+  7 C4_1           0.313926  -0.52317     2.74e-01    2.74e-01
+  7 C4_2          -0.000356  -0.31472     9.90e-02    9.90e-02
+  7 C5_1          -0.205274   0.45455     2.07e-01    2.07e-01
+  7 C5_2          -0.173809   0.42068     1.77e-01    1.77e-01
+  7 C6_1           0.313711  -0.41247     1.70e-01    1.70e-01
+
+---------------------------------------------------------- 
+CROSSLOADINGS 
+                  LatentComponent1  LatentComponent2  LatentComponent3  LatentComponent4  LatentComponent5  LatentComponent6       DPI
+LatentComponent1                                                                                                                      
+  1 C1_1                    0.3915           0.07493           -0.2826           0.16762           0.07447          -0.23245   0.23150
+  1 C1_2                    0.8846          -0.00583           -0.4552           0.08420           0.21452          -0.19173   0.52305
+  1 C1_3                    0.4791           0.08314           -0.3307           0.22502           0.08424          -0.31791   0.28329
+LatentComponent2                                                                                                                      
+  2 C2_1                    0.0577           0.38513            0.0110           0.32101          -0.02092           0.04488  -0.22763
+  2 C2_2                    0.1044          -0.16913           -0.0260           0.00961           0.06486           0.03573   0.09997
+  2 C2_3                    0.0134           0.40352            0.0692           0.28259           0.02498           0.04327  -0.23850
+LatentComponent3                                                                                                                      
+  3 C3_1                    0.0585           0.02592           -0.0184           0.03905           0.01474          -0.00553   0.00991
+  3 C3_2                   -0.2956           0.10067            0.7003           0.01675          -0.00374           0.08637  -0.37759
+  3 C3_3                   -0.3747           0.05473            0.9026           0.03106          -0.08864           0.09934  -0.48664
+LatentComponent4                                                                                                                      
+  4 C4_1                   -0.0469           0.56725            0.0118           1.00000          -0.06866          -0.02716  -0.52317
+  4 C4_2                   -0.0419           0.27100            0.0206           0.60155          -0.04647           0.02210  -0.31472
+LatentComponent5                                                                                                                      
+  5 C5_1                    0.2973          -0.08636           -0.0878          -0.00524           0.85682          -0.11552   0.45455
+  5 C5_2                    0.1306          -0.14015           -0.0202          -0.11776           0.79299          -0.13909   0.42068
+LatentComponent6                                                                                                                      
+  6 C6_1                   -0.0498           0.02298            0.1168          -0.02719          -0.15265           1.00000  -0.41247
+DPI                                                                                                                                   
+  7 C1_1                    0.3915           0.07493           -0.2826           0.16762           0.07447          -0.23245   0.23150
+  7 C1_2                    0.8846          -0.00583           -0.4552           0.08420           0.21452          -0.19173   0.52305
+  7 C1_3                    0.4791           0.08314           -0.3307           0.22502           0.08424          -0.31791   0.28329
+  7 C2_1                    0.0577           0.38513            0.0110           0.32101          -0.02092           0.04488  -0.22763
+  7 C2_2                    0.1044          -0.16913           -0.0260           0.00961           0.06486           0.03573   0.09997
+  7 C2_3                    0.0134           0.40352            0.0692           0.28259           0.02498           0.04327  -0.23850
+  7 C3_1                    0.0585           0.02592           -0.0184           0.03905           0.01474          -0.00553   0.00991
+  7 C3_2                   -0.2956           0.10067            0.7003           0.01675          -0.00374           0.08637  -0.37759
+  7 C3_3                   -0.3747           0.05473            0.9026           0.03106          -0.08864           0.09934  -0.48664
+  7 C4_1                   -0.0469           0.56725            0.0118           1.00000          -0.06866          -0.02716  -0.52317
+  7 C4_2                   -0.0419           0.27100            0.0206           0.60155          -0.04647           0.02210  -0.31472
+  7 C5_1                    0.2973          -0.08636           -0.0878          -0.00524           0.85682          -0.11552   0.45455
+  7 C5_2                    0.1306          -0.14015           -0.0202          -0.11776           0.79299          -0.13909   0.42068
+  7 C6_1                   -0.0498           0.02298            0.1168          -0.02719          -0.15265           1.00000  -0.41247
+
+---------------------------------------------------------- 
+INNER MODEL 
+$DPI
+                    Estimate   Std. Error     t value   Pr(>|t|)
+Intercept           1.80e-16     1.45e-05    1.24e-11          1
+LatentComponent1    3.14e-01     1.68e-05    1.87e+04          0
+LatentComponent2   -3.14e-01     1.78e-05   -1.76e+04          0
+LatentComponent3   -3.14e-01     1.63e-05   -1.92e+04          0
+LatentComponent4   -3.14e-01     1.76e-05   -1.78e+04          0
+LatentComponent5    3.14e-01     1.54e-05    2.04e+04          0
+LatentComponent6   -3.14e-01     1.48e-05   -2.12e+04          0
+
+---------------------------------------------------------- 
+CORRELATIONS BETWEEN LVs 
+                  LatentComponent1  LatentComponent2  LatentComponent3  LatentComponent4  LatentComponent5  LatentComponent6     DPI
+LatentComponent1            1.0000           -0.0797           -0.4416           -0.0469            0.2669           -0.0498   0.591
+LatentComponent2           -0.0797            1.0000            0.0799            0.5673           -0.1341            0.0230  -0.591
+LatentComponent3           -0.4416            0.0799            1.0000            0.0118           -0.0686            0.1168  -0.539
+LatentComponent4           -0.0469            0.5673            0.0118            1.0000           -0.0687           -0.0272  -0.523
+LatentComponent5            0.2669           -0.1341           -0.0686           -0.0687            1.0000           -0.1526   0.530
+LatentComponent6           -0.0498            0.0230            0.1168           -0.0272           -0.1526            1.0000  -0.412
+DPI                         0.5913           -0.5911           -0.5392           -0.5232            0.5305           -0.4125   1.000
+
+---------------------------------------------------------- 
+SUMMARY INNER MODEL 
+                        Type  R2  Block_Communality  Mean_Redundancy  AVE
+LatentComponent1   Exogenous   0              0.388            0.000    0
+LatentComponent2   Exogenous   0              0.113            0.000    0
+LatentComponent3   Exogenous   0              0.435            0.000    0
+LatentComponent4   Exogenous   0              0.681            0.000    0
+LatentComponent5   Exogenous   0              0.681            0.000    0
+LatentComponent6   Exogenous   0              1.000            0.000    0
+DPI               Endogenous   1              0.131            0.131    0
+
+---------------------------------------------------------- 
+GOODNESS-OF-FIT 
+[1]  0.5224
+
+---------------------------------------------------------- 
+TOTAL EFFECTS 
+                           relationships  direct  indirect   total
+1   LatentComponent1 -> LatentComponent2   0.000         0   0.000
+2   LatentComponent1 -> LatentComponent3   0.000         0   0.000
+3   LatentComponent1 -> LatentComponent4   0.000         0   0.000
+4   LatentComponent1 -> LatentComponent5   0.000         0   0.000
+5   LatentComponent1 -> LatentComponent6   0.000         0   0.000
+6                LatentComponent1 -> DPI   0.314         0   0.314
+7   LatentComponent2 -> LatentComponent3   0.000         0   0.000
+8   LatentComponent2 -> LatentComponent4   0.000         0   0.000
+9   LatentComponent2 -> LatentComponent5   0.000         0   0.000
+10  LatentComponent2 -> LatentComponent6   0.000         0   0.000
+11               LatentComponent2 -> DPI  -0.314         0  -0.314
+12  LatentComponent3 -> LatentComponent4   0.000         0   0.000
+13  LatentComponent3 -> LatentComponent5   0.000         0   0.000
+14  LatentComponent3 -> LatentComponent6   0.000         0   0.000
+15               LatentComponent3 -> DPI  -0.314         0  -0.314
+16  LatentComponent4 -> LatentComponent5   0.000         0   0.000
+17  LatentComponent4 -> LatentComponent6   0.000         0   0.000
+18               LatentComponent4 -> DPI  -0.314         0  -0.314
+19  LatentComponent5 -> LatentComponent6   0.000         0   0.000
+20               LatentComponent5 -> DPI   0.314         0   0.314
+21               LatentComponent6 -> DPI  -0.314         0  -0.314
+
+MIXED TWO-STEP STAGE 2
+PARTIAL LEAST SQUARES PATH MODELING (PLS-PM) 
+
+---------------------------------------------------------- 
+MODEL SPECIFICATION 
+1   Number of Cases      544 
+2   Latent Variables     7 
+3   Manifest Variables   20 
+4   Scale of Data        Standardized Data 
+5   Non-Metric PLS       FALSE 
+6   Weighting Scheme     centroid 
+7   Tolerance Crit       1e-06 
+8   Max Num Iters        1000 
+9   Convergence Iters    12 
+10  Bootstrapping        FALSE 
+11  Bootstrap samples    NULL 
+
+---------------------------------------------------------- 
+BLOCKS DEFINITION 
+               Block         Type   Size   Mode
+1   LatentComponent1    Exogenous      3      B
+2   LatentComponent2    Exogenous      3      B
+3   LatentComponent3    Exogenous      3      B
+4   LatentComponent4    Exogenous      2      B
+5   LatentComponent5    Exogenous      2      B
+6   LatentComponent6    Exogenous      1      B
+7                DPI   Endogenous      6      B
+
+---------------------------------------------------------- 
+BLOCKS UNIDIMENSIONALITY 
+                  Mode  MVs  C.alpha  DG.rho  eig.1st  eig.2nd
+LatentComponent1     B    3        0       0     2.55    0.276
+LatentComponent2     B    3        0       0     2.50    0.361
+LatentComponent3     B    3        0       0     1.94    0.780
+LatentComponent4     B    2        0       0     1.60    0.398
+LatentComponent5     B    2        0       0     1.37    0.635
+LatentComponent6     B    1        1       1     1.00    0.000
+DPI                  B    6        0       0     1.74    1.437
+
+---------------------------------------------------------- 
+OUTER MODEL 
+                             weight  loading  communality  redundancy
+LatentComponent1                                                     
+  1 C1_1                    -0.3175   0.2732     0.074656      0.0000
+  1 C1_2                     1.7040   0.7902     0.624362      0.0000
+  1 C1_3                    -0.8347   0.3111     0.096769      0.0000
+LatentComponent2                                                     
+  2 C2_1                     1.4973   0.5431     0.294989      0.0000
+  2 C2_2                    -1.4827   0.0188     0.000353      0.0000
+  2 C2_3                     0.3787   0.5667     0.321187      0.0000
+LatentComponent3                                                     
+  3 C3_1                    -0.3461   0.1647     0.027124      0.0000
+  3 C3_2                     0.7272   0.8454     0.714674      0.0000
+  3 C3_3                     0.5071   0.8721     0.760598      0.0000
+LatentComponent4                                                     
+  4 C4_1                     1.0225   0.9995     0.999074      0.0000
+  4 C4_2                    -0.0381   0.5773     0.333292      0.0000
+LatentComponent5                                                     
+  5 C5_1                     0.8895   0.9756     0.951871      0.0000
+  5 C5_2                     0.2357   0.5606     0.314311      0.0000
+LatentComponent6                                                     
+  6 C6_1                     1.0000   1.0000     1.000000      0.0000
+DPI                                                                  
+  7 LatentComponent1_score   0.4240   0.2787     0.077682      0.0758
+  7 LatentComponent2_score   0.4000   0.5834     0.340328      0.3322
+  7 LatentComponent3_score   0.4041   0.2772     0.076857      0.0750
+  7 LatentComponent4_score   0.4018   0.5746     0.330188      0.3223
+  7 LatentComponent5_score   0.3953   0.3330     0.110903      0.1082
+  7 LatentComponent6_score   0.4355   0.3995     0.159579      0.1558
+
+---------------------------------------------------------- 
+CROSSLOADINGS 
+                            LatentComponent1  LatentComponent2  LatentComponent3  LatentComponent4  LatentComponent5  LatentComponent6     DPI
+LatentComponent1                                                                                                                              
+  1 C1_1                             0.27323          0.093063          -0.26549           0.17021           0.12923          -0.23245  0.0774
+  1 C1_2                             0.79017          0.016905          -0.42917           0.08694           0.25677          -0.19173  0.2239
+  1 C1_3                             0.31108          0.107427          -0.29636           0.23028           0.12128          -0.31791  0.0881
+LatentComponent2                                                                                                                              
+  2 C2_1                             0.01681          0.543129           0.00685           0.32682          -0.04327           0.04488  0.3232
+  2 C2_2                             0.07707          0.018794          -0.04077           0.01470           0.02616           0.03573  0.0112
+  2 C2_3                            -0.00349          0.566734           0.04738           0.28884           0.00657           0.04327  0.3373
+LatentComponent3                                                                                                                              
+  3 C3_1                             0.01835          0.000895           0.16470           0.04100           0.01838          -0.00553  0.0469
+  3 C3_2                            -0.28919          0.087463           0.84538           0.01746          -0.03086           0.08637  0.2408
+  3 C3_3                            -0.36081          0.050019           0.87212           0.03108          -0.08516           0.09934  0.2484
+LatentComponent4                                                                                                                              
+  4 C4_1                            -0.09757          0.573361           0.01441           0.99954          -0.03242          -0.02716  0.5746
+  4 C4_2                            -0.04278          0.244291           0.01247           0.57731          -0.03071           0.02210  0.3319
+LatentComponent5                                                                                                                              
+  5 C5_1                             0.29409         -0.083251          -0.08106          -0.00468           0.97564          -0.11552  0.3423
+  5 C5_2                             0.14281         -0.114719           0.00050          -0.11801           0.56063          -0.13909  0.1968
+LatentComponent6                                                                                                                              
+  6 C6_1                             0.01248          0.030608           0.11510          -0.02862          -0.13554           1.00000  0.3995
+DPI                                                                                                                                           
+  7 LatentComponent1_score           0.98310         -0.063241          -0.42523          -0.04634           0.29524          -0.04977  0.2787
+  7 LatentComponent2_score          -0.10313          0.980262           0.09199           0.56967          -0.10985           0.02298  0.5834
+  7 LatentComponent3_score          -0.40995          0.081171           0.97333           0.01132          -0.08285           0.11679  0.2772
+  7 LatentComponent4_score          -0.09758          0.573416           0.01441           0.99955          -0.03241          -0.02719  0.5746
+  7 LatentComponent5_score           0.27158         -0.118028          -0.05278          -0.06843           0.94906          -0.15265  0.3330
+  7 LatentComponent6_score           0.01248          0.030608           0.11510          -0.02862          -0.13554           1.00000  0.3995
+
+---------------------------------------------------------- 
+INNER MODEL 
+$DPI
+                    Estimate   Std. Error     t value    Pr(>|t|)
+Intercept          -2.28e-16      0.00668   -3.42e-14    1.00e+00
+LatentComponent1    3.99e-01      0.00770    5.18e+01   5.16e-211
+LatentComponent2    3.86e-01      0.00827    4.67e+01   3.27e-191
+LatentComponent3    3.85e-01      0.00740    5.19e+01   1.61e-211
+LatentComponent4    4.09e-01      0.00824    4.97e+01   6.88e-203
+LatentComponent5    3.67e-01      0.00712    5.16e+01   4.01e-210
+LatentComponent6    4.00e-01      0.00683    5.86e+01   2.51e-235
+
+---------------------------------------------------------- 
+CORRELATIONS BETWEEN LVs 
+                  LatentComponent1  LatentComponent2  LatentComponent3  LatentComponent4  LatentComponent5  LatentComponent6    DPI
+LatentComponent1            1.0000           -0.0904           -0.3996           -0.0981             0.295            0.0125  0.283
+LatentComponent2           -0.0904            1.0000            0.0887            0.5769            -0.101            0.0306  0.595
+LatentComponent3           -0.3996            0.0887            1.0000            0.0143            -0.072            0.1151  0.285
+LatentComponent4           -0.0981            0.5769            0.0143            1.0000            -0.032           -0.0286  0.575
+LatentComponent5            0.2953           -0.1011           -0.0720           -0.0320             1.000           -0.1355  0.351
+LatentComponent6            0.0125            0.0306            0.1151           -0.0286            -0.136            1.0000  0.400
+DPI                         0.2835            0.5951            0.2848            0.5749             0.351            0.3995  1.000
+
+---------------------------------------------------------- 
+SUMMARY INNER MODEL 
+                        Type     R2  Block_Communality  Mean_Redundancy  AVE
+LatentComponent1   Exogenous  0.000              0.265            0.000    0
+LatentComponent2   Exogenous  0.000              0.206            0.000    0
+LatentComponent3   Exogenous  0.000              0.501            0.000    0
+LatentComponent4   Exogenous  0.000              0.666            0.000    0
+LatentComponent5   Exogenous  0.000              0.633            0.000    0
+LatentComponent6   Exogenous  0.000              1.000            0.000    0
+DPI               Endogenous  0.976              0.183            0.178    0
+
+---------------------------------------------------------- 
+GOODNESS-OF-FIT 
+[1]  0.5827
+
+---------------------------------------------------------- 
+TOTAL EFFECTS 
+                           relationships  direct  indirect  total
+1   LatentComponent1 -> LatentComponent2   0.000         0  0.000
+2   LatentComponent1 -> LatentComponent3   0.000         0  0.000
+3   LatentComponent1 -> LatentComponent4   0.000         0  0.000
+4   LatentComponent1 -> LatentComponent5   0.000         0  0.000
+5   LatentComponent1 -> LatentComponent6   0.000         0  0.000
+6                LatentComponent1 -> DPI   0.399         0  0.399
+7   LatentComponent2 -> LatentComponent3   0.000         0  0.000
+8   LatentComponent2 -> LatentComponent4   0.000         0  0.000
+9   LatentComponent2 -> LatentComponent5   0.000         0  0.000
+10  LatentComponent2 -> LatentComponent6   0.000         0  0.000
+11               LatentComponent2 -> DPI   0.386         0  0.386
+12  LatentComponent3 -> LatentComponent4   0.000         0  0.000
+13  LatentComponent3 -> LatentComponent5   0.000         0  0.000
+14  LatentComponent3 -> LatentComponent6   0.000         0  0.000
+15               LatentComponent3 -> DPI   0.385         0  0.385
+16  LatentComponent4 -> LatentComponent5   0.000         0  0.000
+17  LatentComponent4 -> LatentComponent6   0.000         0  0.000
+18               LatentComponent4 -> DPI   0.409         0  0.409
+19  LatentComponent5 -> LatentComponent6   0.000         0  0.000
+20               LatentComponent5 -> DPI   0.367         0  0.367
+21               LatentComponent6 -> DPI   0.400         0  0.400

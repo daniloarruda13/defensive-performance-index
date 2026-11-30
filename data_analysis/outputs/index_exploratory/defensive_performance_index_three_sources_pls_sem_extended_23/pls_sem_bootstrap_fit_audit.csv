@@ -1,0 +1,2 @@
+"error","failed_attempts","requested_successful_resamples","total_attempts","total_failed_attempts","failure_rate","pls_max_iterations","pls_tolerance"
+"PLS iterative process did not converge",1,5000,5001,1,0.0001999600079984,1000,1e-06

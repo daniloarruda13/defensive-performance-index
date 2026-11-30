@@ -1,0 +1,21 @@
+name: Reproducibility checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Check Python syntax
+        run: python -m compileall -q data_extraction data_analysis/analyses scripts tests
+      - name: Check sample, model settings, and distributed files
+        run: python -m unittest discover -s tests -v
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+      - name: Check R and R Markdown syntax
+        run: Rscript scripts/check_analysis_syntax.R
