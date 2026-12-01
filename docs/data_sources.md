@@ -11,16 +11,16 @@ are downloaded directly from FIFA and are not bundled in the repository.
 | FIFA World Cup Qatar 2022 | 64 | [Post-match reports](https://www.fifatrainingcentre.com/en/fwc2022/post-match-summaries/post-match-summary-reports.php) |
 | FIFA World Cup 2026 | 104 | [Group stage](https://www.fifatrainingcentre.com/en/fifa-world-cup-2026/match-report-hub.php), [knockout stage](https://www.fifatrainingcentre.com/en/fifa-world-cup-2026/match-report-hub-knockout-stage.php) |
 
-`data_extraction/downloader.py` defines the report directories and checks
+`extraction/downloader.py` defines the report directories and checks
 tournament inventories. `fifa_match_minutes.py` retrieves the public FIFA
 calendar and live-match endpoints, preserving source URLs in the cached tables.
 These records identify teams, starters, playing positions, substitutions, and
 nominal playing exposure. The PDF parser supplies performance metrics from
 page 3 onward; `extract_dimensions.py` supplies team pressure and spatial data.
 
-`data_extraction/fifa_minutes/` stores the match and player exposure snapshot.
+`data/sources/` stores the match and player exposure snapshot.
 Tournament extraction CSVs are combined by
-`data_analysis/analyses/index_exploratory/build_three_source_index_dataset.py`.
+`extraction/build_dataset.py`.
 The prepared input contains 3,253 eligible player-match rows. The R analysis
 aggregates those observations into 544 team-match profiles.
 

@@ -1,0 +1,24 @@
+"variable","processing","units","label","domain","collinearity_status","loading_status","selected_for_pls"
+"total_pressures","team_per90","count per 90 match-min","Total pressures (count per 90 match-min)","Pressure","Removed before PLS-SEM: redundant at |r| > .90","Not entered into PCA/PLS-SEM",FALSE
+"direct_pressures","team_per90","count per 90 match-min","Direct pressures (count per 90 match-min)","Pressure","Retained for PCA/PLS-SEM","Removed after PCA: no loading >= .65",FALSE
+"avg_pressure_duration","team_value","s","Average pressure duration (s)","Pressure","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"pressing_direction_inside","team_per90","count per 90 match-min","Pressing direction: inside (count per 90 match-min)","Pressure","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"pressing_direction_outside","team_per90","count per 90 match-min","Pressing direction: outside (count per 90 match-min)","Pressure","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"tackles_made_won","tackle_proportion","proportion 0-1","Tackles won proportion (proportion 0-1)","Defensive action","Retained for PCA/PLS-SEM","Removed after PCA: no loading >= .65",FALSE
+"defensive_high_area","team_value","m2","Rectangular block area: high (m2)","Defensive spatial organization","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"defensive_mid_area","team_value","m2","Rectangular block area: mid (m2)","Defensive spatial organization","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"defensive_low_area","team_value","m2","Rectangular block area: low (m2)","Defensive spatial organization","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"total_distance_m","player_per90","m per 90 player-min","Total distance (m per 90 player-min)","Physical/GPS","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"zone_1_0_7_kmh_m","player_per90","m per 90 player-min","Zone 1 distance (m per 90 player-min)","Physical/GPS","Retained for PCA/PLS-SEM","Removed after PCA: no loading >= .65",FALSE
+"zone_2_7_15_kmh_m","player_per90","m per 90 player-min","Zone 2 distance (m per 90 player-min)","Physical/GPS","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"zone_3_15_20_kmh_m","player_per90","m per 90 player-min","Zone 3 distance (m per 90 player-min)","Physical/GPS","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"zone_4_20_25_kmh_m","player_per90","m per 90 player-min","Zone 4 distance (m per 90 player-min)","Physical/GPS","Retained for PCA/PLS-SEM","Removed after PCA: no loading >= .65",FALSE
+"zone_5_25_plus_kmh_m","player_per90","m per 90 player-min","Zone 5 distance (m per 90 player-min)","Physical/GPS","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"high_speed_runs","player_per90","count per 90 player-min","High-speed runs (count per 90 player-min)","Physical/GPS","Removed before PLS-SEM: redundant at |r| > .90","Not entered into PCA/PLS-SEM",FALSE
+"sprints","player_per90","count per 90 player-min","Sprints (count per 90 player-min)","Physical/GPS","Removed before PLS-SEM: redundant at |r| > .90","Not entered into PCA/PLS-SEM",FALSE
+"top_speed_kmh","player_mean","km/h","Top speed (km/h)","Physical/GPS","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"team_pushing_on","team_per90","count per 90 match-min","Team pushing on (count per 90 match-min)","Pressure","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"team_pushing_on_into_pressing","team_per90","count per 90 match-min","Team pushing into pressing (count per 90 match-min)","Pressure","Removed before PLS-SEM: redundant at |r| > .90","Not entered into PCA/PLS-SEM",FALSE
+"interceptions","player_per90","count per 90 player-min","Interceptions (count per 90 player-min)","Defensive action","Retained for PCA/PLS-SEM","Removed after PCA: no loading >= .65",FALSE
+"blocks","player_per90","count per 90 player-min","Blocks (count per 90 player-min)","Defensive action","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE
+"clearances","player_per90","count per 90 player-min","Clearances (count per 90 player-min)","Defensive action","Retained for PCA/PLS-SEM","Used as PLS-SEM indicator",TRUE

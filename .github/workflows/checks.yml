@@ -11,11 +11,11 @@ jobs:
         with:
           python-version: '3.14'
       - name: Check Python syntax
-        run: python -m compileall -q data_extraction data_analysis/analyses scripts tests
+        run: python -m compileall -q extraction analysis
       - name: Check sample, model settings, and distributed files
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s analysis -v
       - uses: r-lib/actions/setup-r@v2
         with:
           r-version: release
       - name: Check R and R Markdown syntax
-        run: Rscript scripts/check_analysis_syntax.R
+        run: Rscript analysis/check_analysis_syntax.R

@@ -1,108 +1,98 @@
 # Defensive Performance Index
 
-Data and code for developing and evaluating a multidimensional Defensive
-Performance Index (DPI) in elite football. The study covers 272 matches and
-544 team-match observations from the FIFA U-17 World Cup 2025 and the FIFA
-World Cups of 2022 and 2026.
+Data, code, and results for the manuscript's Defensive Performance Index (DPI).
+The study includes 272 matches and 544 team-match observations from the FIFA
+U-17 World Cup 2025 and the FIFA World Cups of 2022 and 2026. The analysis
+evaluates 23 candidate variables and retains 14 indicators across six components.
 
-The primary analysis starts with **23 candidates** and retains **14 indicators
-across six components**. It uses correlation screening, PCA with varimax
-rotation, a two-stage formative PLS model, and mixed-effects validation.
-
-## Repository contents
+## Contents
 
 | Folder | Contents |
 |---|---|
-| `data_extraction/` | FIFA report downloaders, PDF parsers, extracted tables, and cached match/player exposure data |
-| `data_analysis/data/input/` | Prepared player-level analysis input |
-| `data_analysis/analyses/index_exploratory/` | R Markdown analysis and completed HTML report |
-| `data_analysis/outputs/index_exploratory/` | Saved scores, estimates, bootstrap inference, and diagnostic tables |
-| `scripts/` | Setup, pipeline, analysis, and validation commands |
-| `docs/` | Methods, variable definitions, and data sources |
-| `environment/` | Recorded R and Python environments |
-| `tests/` | Data and repository integrity checks |
+| [data](data) | Prepared analysis dataset (`players.csv`) and source extraction tables (`sources/`) |
+| [extraction](extraction) | Downloaders, FIFA roster/exposure processing, PDF parsers, and dataset builder |
+| [analysis](analysis) | R Markdown analysis, manuscript figure generator, setup, and reproducibility checks |
+| [results](results) | [Completed analysis report](results/analysis_report.html), manuscript results, scoring constants, and [figures](results/figures) |
+| [docs](docs) | [Methods](docs/methods.md), [variable definitions](docs/variables.csv), [data sources](docs/data_sources.md), and recorded software environment |
 
 ## Setup
 
-Use Python 3.14, R 4.3.1, and Pandoc. Pandoc is also included with RStudio.
-The completed primary analysis records its R environment in
-`environment/sessionInfo.txt`; `renv.lock` records those package versions.
-Outside RStudio, Pandoc must be available on `PATH`. Restoring archived compiled
-R packages may require Rtools on Windows or system compilers on macOS/Linux.
-
-From the repository root:
+Use Python 3.14, R 4.3.1, and Pandoc (also supplied with RStudio).
+Run commands from the repository root:
 
 ```sh
 python -m venv .venv
 ```
 
 Activate the environment with `.venv\Scripts\activate` on Windows or
-`source .venv/bin/activate` on macOS/Linux, then run:
+`source .venv/bin/activate` on macOS/Linux, then install dependencies:
 
 ```sh
 python -m pip install -r requirements.txt
-Rscript scripts/install_r_dependencies.R
+Rscript analysis/install_r_dependencies.R
 ```
 
-R packages are restored into the repository's `.r-library/` folder.
+R package versions are recorded in `renv.lock` and restored to `.r-library/`.
+The original R session is recorded in [docs/sessionInfo.txt](docs/sessionInfo.txt).
+Restoring archived compiled packages may require Rtools on Windows or system
+compilers on macOS/Linux.
 
-## Reproduce the primary analysis
+## Reproduce the manuscript analysis
 
-The prepared data are included, so downloading reports is optional.
+The prepared data are included; downloading FIFA reports is optional.
 
 ```sh
-Rscript scripts/run_analysis.R
+Rscript analysis/run_analysis.R
+Rscript analysis/generate_figures.R
 ```
 
-This runs the complete analysis, including **5,000 successful match-cluster
-bootstrap resamples**. It writes the HTML report to
-`data_analysis/analyses/index_exploratory/Index_Exploratory_Analysis_three_sources_pls_sem_extended_23.html`
-and tables to
-`data_analysis/outputs/index_exploratory/defensive_performance_index_three_sources_pls_sem_extended_23/`.
-Rerunning an analysis replaces its generated results.
+The analysis includes 5,000 successful match-cluster bootstrap resamples and
+writes the completed report and manuscript results to `results/`. The second
+command creates Figures 1–3 and Supplementary Figure S1 from the saved results,
+without refitting models. Rerunning replaces the corresponding generated files.
+Additional diagnostics are embedded in the self-contained HTML report.
 
-For a point-estimate preview without bootstrap inference:
+For a preview without bootstrap inference, run
+`Rscript analysis/run_analysis.R --no-bootstrap`; its outputs go to `preview/`.
+
+## Rebuild the data
+
+Combine the included source tables and apply player eligibility rules:
 
 ```sh
-Rscript scripts/run_analysis.R --no-bootstrap
+python extraction/run_pipeline.py --build
 ```
 
-Preview files are saved separately under `preview/` and do not replace the
-completed bootstrap results.
-
-## Rebuild the prepared data
-
-To combine the included extraction tables and apply player eligibility rules:
+To download and extract all 272 FIFA reports before rebuilding:
 
 ```sh
-python scripts/run_pipeline.py --build
+python extraction/run_pipeline.py --download-reports --extract
 ```
 
-To download the source PDFs, use the cached FIFA roster/exposure tables,
-extract all reports, and rebuild the analysis input:
+The included FIFA roster/exposure snapshot is used by default. Add
+`--refresh-api` to retrieve it again. FIFA may revise reports or endpoints;
+the included tables preserve the snapshot used in this study. Source PDFs
+are downloaded from FIFA and are not distributed here.
+
+## Check reproducibility
 
 ```sh
-python scripts/run_pipeline.py --download-reports --extract
+python -m unittest discover -s analysis -v
+Rscript analysis/check_analysis_syntax.R
+Rscript analysis/check_selection.R
 ```
 
-Add `--refresh-api` to retrieve match and player exposure data again, or
-`--analyze` to run the primary R analysis after rebuilding. Download and API
-steps require internet access. FIFA may revise its reports or endpoints;
-the included data retain the snapshot used in the completed analysis.
+These checks verify the distributed files, sample, model settings, and
+PCA-based selection without running the PLS bootstrap.
 
-## Validate the repository
+## Calculate DPI
 
-```sh
-python -m unittest discover -s tests -v
-python scripts/verify_files.py
-Rscript scripts/check_analysis_syntax.R
-Rscript scripts/check_selection.R
-```
+Use the [scoring equations](results/pls_sem_dpi_reconstruction_equations.md),
+[indicator standardization constants](results/pls_sem_indicator_scaling.csv),
+[component standardization constants](results/pls_sem_component_score_scaling.csv),
+and [0–10 scaling constants](results/pls_sem_dpi_score_scaling.csv).
+Full-precision scoring weights are in
+[pls_sem_dpi_formula_weights.csv](results/pls_sem_dpi_formula_weights.csv).
+The path coefficients are structural estimates and are not the scoring weights.
 
-The selection check recomputes eligibility, aggregation, redundancy screening,
-and PCA from the prepared input and compares the retained indicators with the
-saved primary results. It does not run PLS bootstrapping.
-
-See [methods](docs/methods.md), [variable definitions](docs/variables.csv), and
-[data sources](docs/data_sources.md) for the analysis conventions and provenance.
-Citation information is provided in `CITATION.cff`.
+Citation information is provided in [CITATION.cff](CITATION.cff).
